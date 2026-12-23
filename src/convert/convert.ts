@@ -103,6 +103,17 @@ export async function decode(file: Blob, type: InputType, signal?: AbortSignal):
 const toBlob = (canvas: HTMLCanvasElement, type: string, quality?: number) =>
   new Promise<Blob | null>((resolve) => { canvas.toBlob(resolve, type, quality); });
 
+/** Looks for any pixel that lets the background through, a strip at a time to keep memory low. */
+export function hasTransparency(canvas: HTMLCanvasElement): boolean {
+  const context = canvas.getContext('2d')!;
+  const rows = 256;
+  for (let top = 0; top < canvas.height; top += rows) {
+    const { data } = context.getImageData(0, top, canvas.width, Math.min(rows, canvas.height - top));
+    for (let i = 3; i < data.length; i += 4) if (data[i] !== 255) return true;
+  }
+  return false;
+}
+
 function readPixels(canvas: HTMLCanvasElement) {
   const { width, height } = canvas;
   try {

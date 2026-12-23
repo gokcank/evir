@@ -1,18 +1,31 @@
+import calendar from 'lucide-static/icons/calendar.svg?raw';
+import camera from 'lucide-static/icons/camera.svg?raw';
 import check from 'lucide-static/icons/check.svg?raw';
+import chevronDown from 'lucide-static/icons/chevron-down.svg?raw';
+import chevronsLeftRight from 'lucide-static/icons/chevrons-left-right.svg?raw';
 import clipboardList from 'lucide-static/icons/clipboard-list.svg?raw';
 import contrast from 'lucide-static/icons/contrast.svg?raw';
+import download from 'lucide-static/icons/download.svg?raw';
+import image from 'lucide-static/icons/image.svg?raw';
 import imagePlus from 'lucide-static/icons/image-plus.svg?raw';
+import info from 'lucide-static/icons/info.svg?raw';
 import mail from 'lucide-static/icons/mail.svg?raw';
+import mapPinOff from 'lucide-static/icons/map-pin-off.svg?raw';
 import messageCircle from 'lucide-static/icons/message-circle.svg?raw';
 import moon from 'lucide-static/icons/moon.svg?raw';
 import palette from 'lucide-static/icons/palette.svg?raw';
+import scaling from 'lucide-static/icons/scaling.svg?raw';
+import share2 from 'lucide-static/icons/share-2.svg?raw';
 import shieldCheck from 'lucide-static/icons/shield-check.svg?raw';
 import sun from 'lucide-static/icons/sun.svg?raw';
+import triangleAlert from 'lucide-static/icons/triangle-alert.svg?raw';
 import x from 'lucide-static/icons/x.svg?raw';
 
 const icons: Record<string, string> = {
-  check, 'clipboard-list': clipboardList, contrast, 'image-plus': imagePlus, mail, 'message-circle': messageCircle, moon,
-  palette, 'shield-check': shieldCheck, sun, x,
+  calendar, camera, check, 'chevron-down': chevronDown, 'chevrons-left-right': chevronsLeftRight,
+  'clipboard-list': clipboardList, contrast, download, image, 'image-plus': imagePlus, info, mail,
+  'map-pin-off': mapPinOff, 'message-circle': messageCircle, moon, palette, scaling, 'share-2': share2,
+  'shield-check': shieldCheck, sun, 'triangle-alert': triangleAlert, x,
 };
 
 /** Fills every `<i data-icon="name">` with its inline SVG. */

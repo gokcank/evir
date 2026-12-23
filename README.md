@@ -4,14 +4,15 @@
 form with a size limit. It is free, has no ads, and is designed to do all the work in your browser, so files never
 leave your device.
 
-> **Status: early development.** Converting photos and the three goals work; a detailed report of what changed comes
-> next.
+> **Status: early development.** Converting, the three goals, the metadata section and the result report work; offline
+> use and the first release come next.
 
 ## Planned for the first version
 
 - Open JPG, PNG, WebP, AVIF, HEIC, GIF (first frame), BMP and SVG; save as JPG, PNG, WebP or AVIF
 - Three goals: WhatsApp, email, and online forms with a KB limit
 - A plain report of what changed, with a before/after comparison
+- Shows the location, date and camera details hidden in a photo and removes them; the date and camera model can be kept
 - Works offline once loaded
 - Turkish and English, five colour palettes, light and dark themes
 
@@ -32,8 +33,8 @@ npm run build      # type check and production build
 
 **Evir, çevir, gönder.** Evir, fotoğraflarını gideceği yere göre hazırlar: WhatsApp, e-posta veya boyut sınırı olan
 bir başvuru formu. Ücretsiz ve reklamsızdır. Bütün işi tarayıcında yapacak şekilde tasarlandı, yani dosyaların
-cihazından çıkmaz. Şu an geliştirme aşamasında: fotoğraf dönüştürme
-ve üç hedef çalışıyor, sırada neyin değiştiğini gösteren ayrıntılı rapor var.
+cihazından çıkmaz. Şu an geliştirme aşamasında: fotoğraf dönüştürme,
+üç hedef, meta veriler bölümü ve sonuç raporu çalışıyor; sırada internetsiz kullanım ve ilk sürüm var.
 
 ## License
 

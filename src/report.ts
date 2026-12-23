@@ -1,0 +1,85 @@
+import { TYPE_LABELS, type InputType, type OutputFormat } from './convert/types';
+import type { Lang, MessageKey } from './i18n';
+import { cameraName, formatDate, formatPlace } from './metadata/describe';
+import type { Metadata } from './metadata/exif';
+
+export interface Result {
+  blob: Blob;
+  format: OutputFormat;
+  size: [width: number, height: number];
+  /** False when the picture data was copied as it was. */
+  recompressed: boolean;
+  /** Clear parts were filled with white. */
+  flattened: boolean;
+  /** Read back from the new file, so the report never relies on what was meant to happen. */
+  metadata: Metadata | null;
+}
+
+export interface Source {
+  type: InputType;
+  animated: boolean;
+  size: [width: number, height: number];
+  metadata: Metadata | null;
+}
+
+export interface Change {
+  icon: string;
+  key: MessageKey;
+  values?: Record<string, string>;
+  detail?: MessageKey | { text: string };
+  warn?: boolean;
+}
+
+export const formatPixels = (size: [number, number]) => size.join('\u00a0×\u00a0');
+
+/** Types that can carry details but cannot be read here, so there is nothing certain to say. */
+const HAS_READER: readonly InputType[] = ['jpeg', 'png', 'webp', 'heic', 'avif'];
+
+function metadataChanges(type: InputType, before: Metadata | null, after: Metadata | null, lang: Lang): Change[] {
+  if (!HAS_READER.includes(type)) return [];
+  if (!before || !after) return [{ icon: 'info', key: before ? 'repUnchecked' : 'repUnreadable', warn: !!before }];
+  const changes: Change[] = [];
+  if (before.location) {
+    const text = formatPlace(before.location, lang);
+    changes.push({
+      icon: after.location ? 'triangle-alert' : 'map-pin-off', key: after.location ? 'repLocationKept' : 'repLocationGone',
+      detail: text ? { text } : undefined, warn: !!after.location,
+    });
+  }
+  if (before.date) {
+    changes.push({ icon: 'calendar', key: after.date ? 'repDateKept' : 'repDateGone', detail: { text: formatDate(before.date, lang) } });
+  }
+  const camera = cameraName(before);
+  if (camera) changes.push({ icon: 'camera', key: cameraName(after) ? 'repCameraKept' : 'repCameraGone', detail: { text: camera } });
+  if (before.other && !after.other) changes.push({ icon: 'info', key: 'repOtherGone', detail: 'repOtherDetail' });
+  if (changes.length === 0) changes.push({ icon: 'info', key: 'repNoMetadata' });
+  return changes;
+}
+
+/** Everything that is different in the new file, and the important things that are not. */
+export function listChanges(source: Source, result: Result, lang: Lang): Change[] {
+  const changes: Change[] = [];
+  const [from, to] = [TYPE_LABELS[source.type], TYPE_LABELS[result.format]];
+  if (from !== to) changes.push({ icon: 'image', key: 'repFormat', values: { from, to } });
+
+  if (!result.recompressed) {
+    changes.push({ icon: 'image', key: 'repUntouched' });
+  } else {
+    if (source.type === 'svg') {
+      changes.push({ icon: 'scaling', key: 'repDrawing', values: { size: formatPixels(result.size) } });
+    } else if (source.size[0] !== result.size[0]) {
+      changes.push({
+        icon: 'scaling', key: 'repResized', warn: true, detail: 'repResizedDetail',
+        values: { from: formatPixels(source.size), to: formatPixels(result.size) },
+      });
+    } else {
+      changes.push({ icon: 'scaling', key: 'repSameSize', values: { size: formatPixels(result.size) } });
+    }
+    changes.push(result.format === 'png'
+      ? { icon: 'image', key: 'repLossless' }
+      : { icon: 'image', key: 'repCompressed', detail: 'repCompressedDetail' });
+    if (result.flattened) changes.push({ icon: 'triangle-alert', key: 'repWhite', warn: true });
+    if (source.animated) changes.push({ icon: 'triangle-alert', key: 'repFrame', warn: true });
+  }
+  return [...changes, ...metadataChanges(source.type, source.metadata, result.metadata, lang)];
+}

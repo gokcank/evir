@@ -1,9 +1,14 @@
-import { decode, encode, encodeWithin, release } from './convert/convert';
+import { decode, release } from './convert/convert';
 import { detectType, HEAD_BYTES } from './convert/detect';
 import { ConvertError, TYPE_LABELS, type ErrorCode, type InputType } from './convert/types';
-import { formatPercent, formatSize, outputName, sizeChange, wrongExtension } from './format';
+import { formatSize, outputName, wrongExtension } from './format';
 import { translate, type Lang, type MessageKey } from './i18n';
 import { renderIcons } from './icons';
+import { cameraName, formatDate, formatPlace } from './metadata/describe';
+import { readMetadata, type Metadata } from './metadata/metadata';
+import { prepare } from './prepare';
+import { formatPixels, type Result } from './report';
+import { changeBadge, initReport, save, type Finished } from './report-view';
 import { initTarget } from './target';
 
 type State = 'reading' | 'ready' | 'waiting' | 'converting' | 'done' | 'failed';
@@ -16,14 +21,17 @@ interface Item {
   animated?: boolean;
   size?: [width: number, height: number];
   error?: ErrorCode;
-  result?: Blob;
-  resultSize?: [width: number, height: number];
+  metadata?: Metadata | null;
+  result?: Result;
 }
 
 const ERRORS: Record<ErrorCode, MessageKey> = {
   unknown: 'errUnknown', damaged: 'errDamaged', tooLarge: 'errTooLarge', cannotFit: 'errCannotFit',
-  engine: 'errEngine',
+  cannotClean: 'errCannotClean', engine: 'errEngine',
 };
+
+/** These depend on what was asked for, so another choice may work. */
+const dependsOnTarget = (error?: ErrorCode) => error === 'cannotFit' || error === 'cannotClean';
 
 /** Text in a photographed document is hard to read below this. */
 const SMALL_SIDE = 800;
@@ -38,14 +46,6 @@ function drawThumbnail(target: HTMLCanvasElement, picture: HTMLCanvasElement): v
   context.drawImage(
     picture, (picture.width - side) / 2, (picture.height - side) / 2, side, side, 0, 0, target.width, target.height,
   );
-}
-
-function save(blob: Blob, name: string): void {
-  const link = document.createElement('a');
-  link.href = URL.createObjectURL(blob);
-  link.download = name;
-  link.click();
-  setTimeout(() => URL.revokeObjectURL(link.href), 60_000); // Some phones start reading late.
 }
 
 export function initFiles(getLang: () => Lang): { render: () => void } {
@@ -66,16 +66,46 @@ export function initFiles(getLang: () => Lang): { render: () => void } {
 
   const t = (key: MessageKey, values?: Record<string, string | number>) => translate(getLang(), key, values);
   const convertible = () => items.filter((item) => item.state === 'ready');
-  const usable = () => items.filter((item) => item.state !== 'failed' || item.error === 'cannotFit').length;
+  const usable = () => items.filter((item) => item.state !== 'failed' || dependsOnTarget(item.error)).length;
   const target = initTarget(t, getLang, () => {
     // Earlier results were made for something else.
     for (const item of items) {
-      if (item.state !== 'done' && item.error !== 'cannotFit') continue; // A file that did not open stays that way.
+      if (item.state !== 'done' && !dependsOnTarget(item.error)) continue; // A file that did not open stays that way.
       item.state = 'ready';
       item.result = item.error = undefined;
     }
     render();
   });
+
+  const report = initReport(t, getLang);
+
+  const finished = ({ file, type, animated = false, size, metadata = null, result }: Item): Finished =>
+    ({ file, source: { type: type!, animated, size: size!, metadata }, result: result! });
+
+  function openReport(item: Item): void {
+    const titles = { whatsapp: 'readyWhatsapp', email: 'readyEmail', form: 'readyForm' } as const;
+    const goal = target.goal();
+    report.open(finished(item), t(goal ? titles[goal] : 'readyAny'));
+  }
+
+  function foundText({ metadata }: Item): string {
+    if (!metadata) return '';
+    const lang = getLang();
+    const { location, date } = metadata;
+    const parts = [
+      location && `${t('metaLocation')} ${formatPlace(location, lang)}`.trim(), date && formatDate(date, lang), cameraName(metadata),
+    ].filter(Boolean);
+    return parts.length ? t('metaInside', { list: parts.join(' · ') }) : '';
+  }
+
+  function summaryText(): string {
+    const count = (has: (found: Metadata) => unknown) => items.filter(({ metadata }) => metadata && has(metadata)).length;
+    const parts = ([
+      ['metaLocation', count((found) => found.location)], ['metaDate', count((found) => found.date)],
+      ['metaCamera', count(cameraName)],
+    ] as const).filter(([, n]) => n > 0).map(([key, n]) => `${t(key)} (${n})`);
+    return parts.length ? t('metaFound', { list: parts.join(', ') }) : t('metaFoundNone');
+  }
 
   function renderRow(item: Item): void {
     const lang = getLang();
@@ -84,14 +114,18 @@ export function initFiles(getLang: () => Lang): { render: () => void } {
     row.dataset.state = state;
     part('name').textContent = file.name;
     part('details').textContent = [
-      type && TYPE_LABELS[type], formatSize(file.size, lang), item.size?.join('\u00a0×\u00a0'),
+      type && TYPE_LABELS[type], formatSize(file.size, lang), item.size && formatPixels(item.size),
     ].filter(Boolean).join(' · ');
+
+    const inside = foundText(item);
+    part('inside').hidden = !inside;
+    part('inside').textContent = inside;
 
     const extension = type && wrongExtension(file.name, type);
     const notes = [
       extension && t('noteRenamed', { ext: extension, type: TYPE_LABELS[type!] }),
-      item.animated && t('noteAnimated'),
-      state === 'done' && item.resultSize && Math.max(...item.resultSize) < SMALL_SIDE && t('noteSmall'),
+      item.animated && target.mode() !== 'clean' && t('noteAnimated'),
+      state === 'done' && result!.size[0] < item.size![0] && Math.max(...result!.size) < SMALL_SIDE && t('noteSmall'),
     ].filter(Boolean);
     part('note').hidden = notes.length === 0;
     part('note').textContent = notes.join(' ');
@@ -100,15 +134,10 @@ export function initFiles(getLang: () => Lang): { render: () => void } {
     outcome.hidden = state === 'ready';
     outcome.replaceChildren();
     if (state === 'done' && result) {
-      const change = sizeChange(file.size, result.size);
-      const badge = document.createElement('span');
-      badge.className = change <= -0.005 ? 'badge' : 'badge plain';
-      badge.textContent = Math.abs(change) < 0.005
-        ? t('sameSize')
-        : t(change < 0 ? 'smaller' : 'larger', { p: formatPercent(change, lang) });
       outcome.append([
-        TYPE_LABELS[target.format()], formatSize(result.size, lang), item.resultSize?.join('\u00a0×\u00a0'),
-      ].filter(Boolean).join(' · '), badge);
+        TYPE_LABELS[result.format], formatSize(result.blob.size, lang),
+        result.size[0] !== item.size![0] && formatPixels(result.size),
+      ].filter(Boolean).join(' · '), changeBadge(file.size, result.blob.size, t, lang));
     } else if (state === 'failed') {
       outcome.textContent = t(ERRORS[item.error!]) + (item.error === 'unknown' ? ` ${t('supported')}` : '');
     } else if (state === 'reading' || state === 'waiting' || state === 'converting') {
@@ -120,13 +149,16 @@ export function initFiles(getLang: () => Lang): { render: () => void } {
     remove.disabled = run !== null;
     const button = part<HTMLButtonElement>('save');
     const canRetry = state === 'failed' && item.error === 'engine' && !run;
+    part('explain').hidden = state !== 'done';
+    part('explain').textContent = t('whatChanged');
     button.hidden = state !== 'done' && !canRetry;
     button.textContent = t(canRetry ? 'retry' : 'download');
-    if (state === 'done') button.setAttribute('aria-label', t('downloadFile', { name: outputName(file.name, target.format()) }));
+    if (state === 'done') button.setAttribute('aria-label', t('downloadFile', { name: outputName(file.name, result!.format) }));
     else button.removeAttribute('aria-label');
   }
 
   function convertLabel(ready: number): string {
+    if (target.mode() === 'clean') return t('cleanMeta');
     switch (target.goal()) {
       case 'whatsapp': return t('prepareWhatsapp');
       case 'email': return t('prepareEmail');
@@ -139,7 +171,7 @@ export function initFiles(getLang: () => Lang): { render: () => void } {
     // The share of each photo in an email shrinks when more are added.
     const { maxBytes = Infinity } = target.limits(usable());
     if (!run) {
-      for (const item of items) if (item.state === 'done' && item.result!.size > maxBytes) item.state = 'ready';
+      for (const item of items) if (item.state === 'done' && item.result!.blob.size > maxBytes) item.state = 'ready';
     }
     const ready = convertible().length;
     start.hidden = items.length > 0;
@@ -152,19 +184,23 @@ export function initFiles(getLang: () => Lang): { render: () => void } {
     convertButton.disabled = !run && !target.valid();
     if (run) convertButton.textContent = t('stop', { done: run.done, n: run.total });
     else convertButton.textContent = convertLabel(ready);
-    const finished = !run && ready === 0 && items.some((item) => item.state === 'done')
+    const allDone = !run && ready === 0 && items.some((item) => item.state === 'done')
       && !items.some((item) => item.state === 'reading');
-    const message = finished ? t(target.goal() === 'whatsapp' ? 'allDoneWhatsapp' : 'allDone') : '';
+    const message = allDone ? t(target.goal() === 'whatsapp' ? 'allDoneWhatsapp' : 'allDone') : '';
     if (status.textContent !== message) status.textContent = message;
+    byId('meta-found').textContent = summaryText();
+    report.render();
   }
 
   async function read(item: Item): Promise<void> {
     if (!items.includes(item)) return;
     try {
-      const found = detectType(new Uint8Array(await item.file.slice(0, HEAD_BYTES).arrayBuffer()));
+      const bytes = new Uint8Array(await item.file.arrayBuffer());
+      const found = detectType(bytes.subarray(0, HEAD_BYTES));
       if (!found) throw new ConvertError(item.file.size === 0 ? 'damaged' : 'unknown');
       item.type = found.type;
       item.animated = found.animated;
+      item.metadata = readMetadata(bytes, found.type);
       const picture = await decode(item.file, found.type);
       item.size = [picture.width, picture.height];
       drawThumbnail(item.row.querySelector('canvas')!, picture);
@@ -191,9 +227,10 @@ export function initFiles(getLang: () => Lang): { render: () => void } {
       renderIcons(row);
       row.querySelector('.remove')!.addEventListener('click', () => remove(item));
       row.querySelector('.save')!.addEventListener('click', () => {
-        if (item.result) save(item.result, outputName(file.name, target.format()));
+        if (item.result) save(finished(item));
         else { queueReading(item); render(); }
       });
+      row.querySelector('.explain')!.addEventListener('click', () => openReport(item));
       items.push(item);
       list.append(row);
       queueReading(item);
@@ -218,30 +255,24 @@ export function initFiles(getLang: () => Lang): { render: () => void } {
     const queue = convertible();
     const current = { stop: new AbortController(), done: 0, total: queue.length };
     const { signal } = current.stop;
-    const goal = target.goal();
-    const limits = target.limits(usable());
+    const order = {
+      mode: target.mode(), format: target.format(), limits: target.limits(usable()), keep: target.keep(),
+    };
     run = current;
     for (const item of queue) item.state = 'waiting';
     for (const item of queue) {
       if (signal.aborted) break;
       item.state = 'converting';
       render();
-      let picture: HTMLCanvasElement | undefined;
       try {
-        picture = await decode(item.file, item.type!, signal);
-        const fitted = goal ? await encodeWithin(picture, limits, signal) : null;
-        const result = fitted?.blob ?? await encode(picture, target.format(), signal);
+        const result = await prepare(item.file, finished(item).source, order, signal);
         if (signal.aborted) break;
         item.result = result;
-        const resized = fitted && fitted.width !== picture.width;
-        item.resultSize = resized ? [fitted.width, fitted.height] : undefined;
         item.state = 'done';
       } catch (error) {
         if (signal.aborted) break;
         item.state = 'failed';
         item.error = errorCode(error);
-      } finally {
-        if (picture) release(picture);
       }
       current.done++;
     }
@@ -251,6 +282,7 @@ export function initFiles(getLang: () => Lang): { render: () => void } {
     // On a phone the results may be above the visible part of the page.
     const first = queue.find((item) => item.state === 'done' || item.state === 'failed');
     if (first && first.row.getBoundingClientRect().top < 0) title.scrollIntoView();
+    if (items.length === 1 && first?.state === 'done') openReport(first);
   }
 
   for (const button of document.querySelectorAll('[data-pick], [data-goal]')) {
