@@ -5,7 +5,10 @@
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <title>Evir: fotoğrafını gideceği yere göre hazırla</title>
     <meta name="description" content="Fotoğrafını WhatsApp, e-posta veya başvuru formu için cihazında hazırla. Ücretsiz ve reklamsız." />
+    <meta name="theme-color" content="#f5f6f1" />
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png" />
+    <link rel="manifest" href="/manifest.webmanifest" />
     <script>
       // Sets the colours before first paint. src/settings.ts validates the same value afterwards.
       (function (root) {
@@ -40,8 +43,12 @@
         </div>
         <div class="privacy">
           <i data-icon="shield-check"></i>
-          <p><strong data-i18n="privacy">Dosyan cihazından çıkmaz.</strong><span data-i18n="privacyHint">Dönüştürme bu cihazda yapılır.</span></p>
+          <p><strong id="promise" data-i18n="privacy">Dosyan cihazından çıkmaz.</strong><span id="promise-hint" data-i18n="privacyHint">Dönüştürme bu cihazda yapılır.</span></p>
         </div>
+        <p class="about-links">
+          <a href="https://github.com/gokcank/evir" target="_blank" rel="noopener" data-i18n="sourceCode">Kaynak kodu</a>
+          <a href="third-party-licenses.txt" target="_blank" data-i18n="licenses">Lisanslar</a>
+        </p>
       </div>
     </main>
 

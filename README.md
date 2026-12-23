@@ -1,19 +1,19 @@
 # Evir
 
 **Pick it, fit it, send it.** Evir gets your photos ready for where they are going: WhatsApp, email or an online
-form with a size limit. It is free, has no ads, and is designed to do all the work in your browser, so files never
+form with a size limit. It is free, has no ads, and does all the work in your browser, so files never
 leave your device.
 
-> **Status: early development.** Converting, the three goals, the metadata section and the result report work; offline
-> use and the first release come next.
+**Open it: <https://gokcank.github.io/evir/>**
 
-## Planned for the first version
+## What it does
 
 - Open JPG, PNG, WebP, AVIF, HEIC, GIF (first frame), BMP and SVG; save as JPG, PNG, WebP or AVIF
 - Three goals: WhatsApp, email, and online forms with a KB limit
 - A plain report of what changed, with a before/after comparison
 - Shows the location, date and camera details hidden in a photo and removes them; the date and camera model can be kept
-- Works offline once loaded
+- Works offline after the first visit and can be added to the home screen; opening HEIC and saving AVIF need a
+  connection the first time they are used
 - Turkish and English, five colour palettes, light and dark themes
 
 Other file types will follow step by step.
@@ -32,9 +32,9 @@ npm run build      # type check and production build
 ## Türkçe
 
 **Evir, çevir, gönder.** Evir, fotoğraflarını gideceği yere göre hazırlar: WhatsApp, e-posta veya boyut sınırı olan
-bir başvuru formu. Ücretsiz ve reklamsızdır. Bütün işi tarayıcında yapacak şekilde tasarlandı, yani dosyaların
-cihazından çıkmaz. Şu an geliştirme aşamasında: fotoğraf dönüştürme,
-üç hedef, meta veriler bölümü ve sonuç raporu çalışıyor; sırada internetsiz kullanım ve ilk sürüm var.
+bir başvuru formu. Ücretsiz ve reklamsızdır. Bütün işi tarayıcında yapar, yani dosyaların
+cihazından çıkmaz. İlk açılıştan sonra internetsiz de çalışır ve ana ekrana eklenebilir. Fotoğraftaki konum, tarih ve
+kamera bilgisini gösterir ve siler; sonunda neyin değiştiğini açıkça yazar.
 
 ## License
 

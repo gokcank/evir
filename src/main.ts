@@ -5,6 +5,7 @@ import './style.css';
 import { initFiles } from './files';
 import { messages, type MessageKey } from './i18n';
 import { renderIcons } from './icons';
+import { initOffline } from './offline';
 import {
   langFromBrowser, parseSettings, pickPalette, resolveTheme, STORAGE_KEY,
   type Mode, type Palette, type Settings,
@@ -42,6 +43,7 @@ function render(): void {
   root.dataset.palette = settings.palette;
   root.dataset.theme = theme;
   document.title = text.title;
+  document.querySelector<HTMLMetaElement>('meta[name="theme-color"]')!.content = getComputedStyle(root).getPropertyValue('--bg').trim();
   for (const el of document.querySelectorAll<HTMLElement>('[data-i18n]')) {
     el.textContent = text[el.dataset.i18n as MessageKey];
   }
@@ -67,6 +69,12 @@ function update(next: Settings): void {
 renderIcons(document);
 render();
 systemDark.addEventListener('change', render);
+
+initOffline(() => {
+  byId('promise').dataset.i18n = 'offline' satisfies MessageKey;
+  byId('promise-hint').dataset.i18n = 'privacy' satisfies MessageKey;
+  render();
+});
 
 byId('lang').addEventListener('click', () => {
   update({ ...settings, lang: settings.lang === 'tr' ? 'en' : 'tr' });

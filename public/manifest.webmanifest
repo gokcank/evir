@@ -1,0 +1,18 @@
+{
+  "id": "/evir/",
+  "name": "Evir",
+  "short_name": "Evir",
+  "description": "Fotoğrafını WhatsApp, e-posta veya başvuru formu için cihazında hazırla. Ücretsiz ve reklamsız.",
+  "lang": "tr",
+  "start_url": "/evir/",
+  "scope": "/evir/",
+  "display": "standalone",
+  "background_color": "#f5f6f1",
+  "theme_color": "#f5f6f1",
+  "categories": ["photo", "utilities"],
+  "icons": [
+    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "icons/maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}
