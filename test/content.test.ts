@@ -45,6 +45,13 @@ describe('page', () => {
     }
   });
 
+  it('has the same gaps to fill in both languages', () => {
+    const gaps = (text: string) => [...text.matchAll(/\{\w+\}/g)].map(String).sort();
+    for (const key of Object.keys(messages.tr) as MessageKey[]) {
+      expect(gaps(messages.en[key]), key).toEqual(gaps(messages.tr[key]));
+    }
+  });
+
   it('offers every palette and reads the same storage key as the app', () => {
     for (const palette of PALETTES) expect(html).toContain(`name="palette" value="${palette}"`);
     expect(html).toContain(`'${STORAGE_KEY}'`);

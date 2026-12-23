@@ -2,6 +2,7 @@ import '@fontsource-variable/bricolage-grotesque';
 import '@fontsource-variable/dm-sans';
 import './palettes.css';
 import './style.css';
+import { initFiles } from './files';
 import { messages, type MessageKey } from './i18n';
 import { renderIcons } from './icons';
 import {
@@ -33,6 +34,8 @@ function save(): void {
 
 let settings: Settings = parseSettings(load(), langFromBrowser(navigator.languages));
 
+const files = initFiles(() => settings.lang);
+
 function render(): void {
   const text = messages[settings.lang];
   const theme = resolveTheme(settings.mode, systemDark.matches);
@@ -53,6 +56,7 @@ function render(): void {
   for (const input of sheet.querySelectorAll('input')) {
     input.checked = input.value === (input.name === 'mode' ? settings.mode : settings.palette);
   }
+  files.render();
 }
 
 function update(next: Settings): void {

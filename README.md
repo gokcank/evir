@@ -4,7 +4,7 @@
 form with a size limit. It is free, has no ads, and is designed to do all the work in your browser, so files never
 leave your device.
 
-> **Status: early development.** The interface is in place; choosing and converting photos comes next.
+> **Status: early development.** Choosing, converting and downloading photos works; the three goals come next.
 
 ## Planned for the first version
 
@@ -31,10 +31,11 @@ npm run build      # type check and production build
 
 **Evir, çevir, gönder.** Evir, fotoğraflarını gideceği yere göre hazırlar: WhatsApp, e-posta veya boyut sınırı olan
 bir başvuru formu. Ücretsiz ve reklamsızdır. Bütün işi tarayıcında yapacak şekilde tasarlandı, yani dosyaların
-cihazından çıkmaz. Şu an geliştirme aşamasında: arayüz hazır, sırada fotoğraf seçme ve dönüştürme var.
+cihazından çıkmaz. Şu an geliştirme aşamasında: fotoğraf seçme,
+dönüştürme ve indirme çalışıyor, sırada üç hedef var.
 
 ## License
 
 The code is licensed under the [GNU General Public License v3.0](LICENSE) only. The Evir name and logo are not
-covered by that license; see [TRADEMARK.md](TRADEMARK.md). Bundled fonts and icons keep their own licenses, listed in
-[third-party-licenses.txt](public/third-party-licenses.txt).
+covered by that license; see [TRADEMARK.md](TRADEMARK.md). Bundled fonts, icons and image engines keep their own
+licenses, listed in [third-party-licenses.txt](public/third-party-licenses.txt).

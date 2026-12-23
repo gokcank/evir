@@ -24,9 +24,9 @@
       <button id="open-appearance" type="button" data-i18n-label="appearance"><i data-icon="palette"></i></button>
     </header>
 
-    <main>
+    <main id="start">
       <h1 data-i18n="tagline">Evir, çevir, gönder.</h1>
-      <button class="picker" type="button" data-not-ready>
+      <button class="picker" type="button" data-pick>
         <i data-icon="image-plus"></i>
         <strong data-i18n="pick">Fotoğraf seç</strong>
         <span data-i18n="pickHint">Bir veya birden fazla</span>
@@ -45,6 +45,47 @@
         </div>
       </div>
     </main>
+
+    <main id="work" hidden>
+      <section class="files" aria-labelledby="files-title">
+        <h1 id="files-title" tabindex="-1"></h1>
+        <ul id="file-list"></ul>
+        <button class="add" type="button" data-pick><i data-icon="image-plus"></i><span data-i18n="addMore">Fotoğraf ekle</span></button>
+      </section>
+      <section class="target">
+        <fieldset id="formats">
+          <legend data-i18n="formatTitle">Hangi formatta kaydedelim?</legend>
+          <div class="formats">
+            <label><input type="radio" name="format" value="jpg" checked /><span><strong>JPG</strong><span data-i18n="jpgHint">Her yerde açılır. Saydam alanlar beyaz olur.</span></span><i class="tick" data-icon="check"></i></label>
+            <label><input type="radio" name="format" value="png" /><span><strong>PNG</strong><span data-i18n="pngHint">Kayıpsız, ama dosya büyük olabilir.</span></span><i class="tick" data-icon="check"></i></label>
+            <label><input type="radio" name="format" value="webp" /><span><strong>WebP</strong><span data-i18n="webpHint">JPG’den küçük. Yeni cihazlarda açılır.</span></span><i class="tick" data-icon="check"></i></label>
+            <label><input type="radio" name="format" value="avif" /><span><strong>AVIF</strong><span data-i18n="avifHint">Genelde en küçüğü. Hazırlaması uzun sürer.</span></span><i class="tick" data-icon="check"></i></label>
+          </div>
+        </fieldset>
+        <div class="actions">
+          <p id="work-status" role="status"></p>
+          <button id="convert" class="cta" type="button"></button>
+          <p class="quiet" data-i18n="privacy">Dosyan cihazından çıkmaz.</p>
+        </div>
+      </section>
+    </main>
+
+    <input id="file-input" type="file" multiple hidden accept="image/*,.heic,.heif,.avif,.svg" />
+    <p id="drop-hint" hidden data-i18n="dropHere">Buraya bırak</p>
+
+    <template id="file-row">
+      <li class="file">
+        <canvas class="thumb" width="112" height="112" aria-hidden="true"></canvas>
+        <div class="about">
+          <p class="name"></p>
+          <p class="details"></p>
+          <p class="note" hidden></p>
+          <p class="outcome" hidden></p>
+        </div>
+        <button class="remove" type="button"><i data-icon="x"></i></button>
+        <button class="save" type="button" hidden></button>
+      </li>
+    </template>
 
     <dialog id="appearance" aria-labelledby="appearance-title">
       <div class="sheet">
