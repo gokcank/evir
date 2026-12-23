@@ -32,12 +32,11 @@
         <span data-i18n="pickHint">Bir veya birden fazla</span>
       </button>
       <div class="more">
-        <p id="notice" role="status" hidden><span data-i18n="notReady"></span></p>
         <h2 data-i18n="goalsTitle">Ya da önce yerini seç</h2>
         <div class="goals">
-          <button type="button" data-not-ready data-i18n="goalWhatsapp">WhatsApp</button>
-          <button type="button" data-not-ready data-i18n="goalEmail">E-posta</button>
-          <button type="button" data-not-ready data-i18n="goalForm">Başvuru formu</button>
+          <button type="button" data-goal="whatsapp" aria-pressed="false" data-i18n="goalWhatsapp">WhatsApp</button>
+          <button type="button" data-goal="email" aria-pressed="false" data-i18n="goalEmail">E-posta</button>
+          <button type="button" data-goal="form" aria-pressed="false" data-i18n="goalForm">Başvuru formu</button>
         </div>
         <div class="privacy">
           <i data-icon="shield-check"></i>
@@ -53,16 +52,37 @@
         <button class="add" type="button" data-pick><i data-icon="image-plus"></i><span data-i18n="addMore">Fotoğraf ekle</span></button>
       </section>
       <section class="target">
-        <fieldset id="formats">
+        <fieldset id="goals">
+          <legend data-i18n="goalTitle">Nerede kullanacaksın?</legend>
+          <div class="cards">
+            <label><input type="radio" name="goal" value="whatsapp" checked /><i data-icon="message-circle"></i><span><strong data-i18n="goalWhatsapp">WhatsApp</strong><span data-i18n="goalWhatsappHint">Hızlı gider, her telefonda açılır</span></span><i class="tick" data-icon="check"></i></label>
+            <label><input type="radio" name="goal" value="email" /><i data-icon="mail"></i><span><strong data-i18n="goalEmail">E-posta</strong><span data-i18n="goalEmailHint">Eke sığacak kadar küçülür</span></span><i class="tick" data-icon="check"></i></label>
+            <label><input type="radio" name="goal" value="form" /><i data-icon="clipboard-list"></i><span><strong data-i18n="goalForm">Başvuru formu</strong><span data-i18n="goalFormHint">Verilen KB sınırının altına iner</span></span><i class="tick" data-icon="check"></i></label>
+          </div>
+          <div id="kb-panel" hidden>
+            <label for="kb" data-i18n="kbLabel">En fazla kaç KB olsun?</label>
+            <p class="kb-box"><input id="kb" type="text" inputmode="numeric" autocomplete="off" maxlength="6" value="200" aria-describedby="kb-error" /><strong>KB</strong></p>
+            <div class="chips">
+              <button type="button" data-kb="100">100</button>
+              <button type="button" data-kb="200">200</button>
+              <button type="button" data-kb="500">500</button>
+              <button type="button" data-kb="1000">1 MB</button>
+            </div>
+            <p id="kb-error" role="alert"></p>
+          </div>
+        </fieldset>
+        <fieldset id="formats" hidden>
           <legend data-i18n="formatTitle">Hangi formatta kaydedelim?</legend>
-          <div class="formats">
+          <div class="cards">
             <label><input type="radio" name="format" value="jpg" checked /><span><strong>JPG</strong><span data-i18n="jpgHint">Her yerde açılır. Saydam alanlar beyaz olur.</span></span><i class="tick" data-icon="check"></i></label>
             <label><input type="radio" name="format" value="png" /><span><strong>PNG</strong><span data-i18n="pngHint">Kayıpsız, ama dosya büyük olabilir.</span></span><i class="tick" data-icon="check"></i></label>
             <label><input type="radio" name="format" value="webp" /><span><strong>WebP</strong><span data-i18n="webpHint">JPG’den küçük. Yeni cihazlarda açılır.</span></span><i class="tick" data-icon="check"></i></label>
             <label><input type="radio" name="format" value="avif" /><span><strong>AVIF</strong><span data-i18n="avifHint">Genelde en küçüğü. Hazırlaması uzun sürer.</span></span><i class="tick" data-icon="check"></i></label>
           </div>
         </fieldset>
+        <button id="toggle-target" class="link" type="button"></button>
         <div class="actions">
+          <p id="plan" hidden></p>
           <p id="work-status" role="status"></p>
           <button id="convert" class="cta" type="button"></button>
           <p class="quiet" data-i18n="privacy">Dosyan cihazından çıkmaz.</p>

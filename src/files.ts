@@ -1,9 +1,10 @@
-import { decode, encode, release } from './convert/convert';
+import { decode, encode, encodeWithin, release } from './convert/convert';
 import { detectType, HEAD_BYTES } from './convert/detect';
-import { ConvertError, TYPE_LABELS, type ErrorCode, type InputType, type OutputFormat } from './convert/types';
+import { ConvertError, TYPE_LABELS, type ErrorCode, type InputType } from './convert/types';
 import { formatPercent, formatSize, outputName, sizeChange, wrongExtension } from './format';
 import { translate, type Lang, type MessageKey } from './i18n';
 import { renderIcons } from './icons';
+import { initTarget } from './target';
 
 type State = 'reading' | 'ready' | 'waiting' | 'converting' | 'done' | 'failed';
 
@@ -16,11 +17,16 @@ interface Item {
   size?: [width: number, height: number];
   error?: ErrorCode;
   result?: Blob;
+  resultSize?: [width: number, height: number];
 }
 
 const ERRORS: Record<ErrorCode, MessageKey> = {
-  unknown: 'errUnknown', damaged: 'errDamaged', tooLarge: 'errTooLarge', engine: 'errEngine',
+  unknown: 'errUnknown', damaged: 'errDamaged', tooLarge: 'errTooLarge', cannotFit: 'errCannotFit',
+  engine: 'errEngine',
 };
+
+/** Text in a photographed document is hard to read below this. */
+const SMALL_SIDE = 800;
 
 const errorCode = (error: unknown): ErrorCode => (error instanceof ConvertError ? error.code : 'damaged');
 
@@ -49,19 +55,27 @@ export function initFiles(getLang: () => Lang): { render: () => void } {
   const title = byId('files-title');
   const list = byId('file-list');
   const input = byId<HTMLInputElement>('file-input');
-  const formats = byId<HTMLFieldSetElement>('formats');
   const convertButton = byId<HTMLButtonElement>('convert');
   const status = byId('work-status');
   const dropHint = byId('drop-hint');
   const rowTemplate = byId<HTMLTemplateElement>('file-row');
 
   let items: Item[] = [];
-  let format: OutputFormat = 'jpg';
   let run: { stop: AbortController; done: number; total: number } | null = null;
   let reading = Promise.resolve();
 
   const t = (key: MessageKey, values?: Record<string, string | number>) => translate(getLang(), key, values);
   const convertible = () => items.filter((item) => item.state === 'ready');
+  const usable = () => items.filter((item) => item.state !== 'failed' || item.error === 'cannotFit').length;
+  const target = initTarget(t, getLang, () => {
+    // Earlier results were made for something else.
+    for (const item of items) {
+      if (item.state !== 'done' && item.error !== 'cannotFit') continue; // A file that did not open stays that way.
+      item.state = 'ready';
+      item.result = item.error = undefined;
+    }
+    render();
+  });
 
   function renderRow(item: Item): void {
     const lang = getLang();
@@ -77,6 +91,7 @@ export function initFiles(getLang: () => Lang): { render: () => void } {
     const notes = [
       extension && t('noteRenamed', { ext: extension, type: TYPE_LABELS[type!] }),
       item.animated && t('noteAnimated'),
+      state === 'done' && item.resultSize && Math.max(...item.resultSize) < SMALL_SIDE && t('noteSmall'),
     ].filter(Boolean);
     part('note').hidden = notes.length === 0;
     part('note').textContent = notes.join(' ');
@@ -91,7 +106,9 @@ export function initFiles(getLang: () => Lang): { render: () => void } {
       badge.textContent = Math.abs(change) < 0.005
         ? t('sameSize')
         : t(change < 0 ? 'smaller' : 'larger', { p: formatPercent(change, lang) });
-      outcome.append(`${TYPE_LABELS[format]} · ${formatSize(result.size, lang)}`, badge);
+      outcome.append([
+        TYPE_LABELS[target.format()], formatSize(result.size, lang), item.resultSize?.join('\u00a0×\u00a0'),
+      ].filter(Boolean).join(' · '), badge);
     } else if (state === 'failed') {
       outcome.textContent = t(ERRORS[item.error!]) + (item.error === 'unknown' ? ` ${t('supported')}` : '');
     } else if (state === 'reading' || state === 'waiting' || state === 'converting') {
@@ -105,24 +122,39 @@ export function initFiles(getLang: () => Lang): { render: () => void } {
     const canRetry = state === 'failed' && item.error === 'engine' && !run;
     button.hidden = state !== 'done' && !canRetry;
     button.textContent = t(canRetry ? 'retry' : 'download');
-    if (state === 'done') button.setAttribute('aria-label', t('downloadFile', { name: outputName(file.name, format) }));
+    if (state === 'done') button.setAttribute('aria-label', t('downloadFile', { name: outputName(file.name, target.format()) }));
     else button.removeAttribute('aria-label');
   }
 
+  function convertLabel(ready: number): string {
+    switch (target.goal()) {
+      case 'whatsapp': return t('prepareWhatsapp');
+      case 'email': return t('prepareEmail');
+      case 'form': return t('prepareForm');
+      default: return ready === 1 ? t('convertOne') : t('convertMany', { n: ready });
+    }
+  }
+
   function render(): void {
+    // The share of each photo in an email shrinks when more are added.
+    const { maxBytes = Infinity } = target.limits(usable());
+    if (!run) {
+      for (const item of items) if (item.state === 'done' && item.result!.size > maxBytes) item.state = 'ready';
+    }
     const ready = convertible().length;
     start.hidden = items.length > 0;
     work.hidden = items.length === 0;
     title.textContent = items.length === 1 ? t('filesOne') : t('filesMany', { n: items.length });
     items.forEach(renderRow);
-    formats.disabled = run !== null;
+    target.render(run !== null, usable(), run !== null || ready > 0);
     convertButton.classList.toggle('stop', run !== null);
     convertButton.hidden = !run && ready === 0;
+    convertButton.disabled = !run && !target.valid();
     if (run) convertButton.textContent = t('stop', { done: run.done, n: run.total });
-    else convertButton.textContent = ready === 1 ? t('convertOne') : t('convertMany', { n: ready });
+    else convertButton.textContent = convertLabel(ready);
     const finished = !run && ready === 0 && items.some((item) => item.state === 'done')
       && !items.some((item) => item.state === 'reading');
-    const message = finished ? t('allDone') : '';
+    const message = finished ? t(target.goal() === 'whatsapp' ? 'allDoneWhatsapp' : 'allDone') : '';
     if (status.textContent !== message) status.textContent = message;
   }
 
@@ -159,7 +191,7 @@ export function initFiles(getLang: () => Lang): { render: () => void } {
       renderIcons(row);
       row.querySelector('.remove')!.addEventListener('click', () => remove(item));
       row.querySelector('.save')!.addEventListener('click', () => {
-        if (item.result) save(item.result, outputName(file.name, format));
+        if (item.result) save(item.result, outputName(file.name, target.format()));
         else { queueReading(item); render(); }
       });
       items.push(item);
@@ -186,6 +218,8 @@ export function initFiles(getLang: () => Lang): { render: () => void } {
     const queue = convertible();
     const current = { stop: new AbortController(), done: 0, total: queue.length };
     const { signal } = current.stop;
+    const goal = target.goal();
+    const limits = target.limits(usable());
     run = current;
     for (const item of queue) item.state = 'waiting';
     for (const item of queue) {
@@ -195,9 +229,12 @@ export function initFiles(getLang: () => Lang): { render: () => void } {
       let picture: HTMLCanvasElement | undefined;
       try {
         picture = await decode(item.file, item.type!, signal);
-        const result = await encode(picture, format, signal);
+        const fitted = goal ? await encodeWithin(picture, limits, signal) : null;
+        const result = fitted?.blob ?? await encode(picture, target.format(), signal);
         if (signal.aborted) break;
         item.result = result;
+        const resized = fitted && fitted.width !== picture.width;
+        item.resultSize = resized ? [fitted.width, fitted.height] : undefined;
         item.state = 'done';
       } catch (error) {
         if (signal.aborted) break;
@@ -216,7 +253,7 @@ export function initFiles(getLang: () => Lang): { render: () => void } {
     if (first && first.row.getBoundingClientRect().top < 0) title.scrollIntoView();
   }
 
-  for (const button of document.querySelectorAll('[data-pick]')) {
+  for (const button of document.querySelectorAll('[data-pick], [data-goal]')) {
     button.addEventListener('click', () => input.click());
   }
   input.addEventListener('change', () => {
@@ -227,15 +264,6 @@ export function initFiles(getLang: () => Lang): { render: () => void } {
   convertButton.addEventListener('click', () => {
     if (run) run.stop.abort();
     else void convertAll();
-  });
-
-  formats.addEventListener('change', (event) => {
-    format = (event.target as HTMLInputElement).value as OutputFormat;
-    for (const item of items) {
-      if (item.state === 'done') item.state = 'ready';
-      item.result = undefined;
-    }
-    render();
   });
 
   const hasFiles = (event: DragEvent) => event.dataTransfer?.types.includes('Files') ?? false;

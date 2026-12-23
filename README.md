@@ -4,7 +4,8 @@
 form with a size limit. It is free, has no ads, and is designed to do all the work in your browser, so files never
 leave your device.
 
-> **Status: early development.** Choosing, converting and downloading photos works; the three goals come next.
+> **Status: early development.** Converting photos and the three goals work; a detailed report of what changed comes
+> next.
 
 ## Planned for the first version
 
@@ -31,8 +32,8 @@ npm run build      # type check and production build
 
 **Evir, çevir, gönder.** Evir, fotoğraflarını gideceği yere göre hazırlar: WhatsApp, e-posta veya boyut sınırı olan
 bir başvuru formu. Ücretsiz ve reklamsızdır. Bütün işi tarayıcında yapacak şekilde tasarlandı, yani dosyaların
-cihazından çıkmaz. Şu an geliştirme aşamasında: fotoğraf seçme,
-dönüştürme ve indirme çalışıyor, sırada üç hedef var.
+cihazından çıkmaz. Şu an geliştirme aşamasında: fotoğraf dönüştürme
+ve üç hedef çalışıyor, sırada neyin değiştiğini gösteren ayrıntılı rapor var.
 
 ## License
 

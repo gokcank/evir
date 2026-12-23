@@ -14,7 +14,6 @@ const root = document.documentElement;
 const systemDark = matchMedia('(prefers-color-scheme: dark)');
 const byId = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 const sheet = byId<HTMLDialogElement>('appearance');
-const notice = byId('notice');
 
 function load(): string | null {
   try {
@@ -83,6 +82,3 @@ sheet.addEventListener('change', (event) => {
     ? { ...settings, mode: value as Mode }
     : pickPalette(settings, value as Palette));
 });
-for (const button of document.querySelectorAll('[data-not-ready]')) {
-  button.addEventListener('click', () => { notice.hidden = false; });
-}

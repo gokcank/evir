@@ -1,4 +1,5 @@
 import { decodeHeic, encodeWithEngine } from './engine';
+import { fit, type Fitted, type Limits } from './fit';
 import { ConvertError, type InputType, type OutputFormat } from './types';
 
 /** An SVG has no pixels of its own; small ones are drawn at least this large. */
@@ -111,20 +112,55 @@ function readPixels(canvas: HTMLCanvasElement) {
   }
 }
 
+async function encodeJpg(source: HTMLCanvasElement, width: number, height: number, quality: number): Promise<Blob> {
+  // JPG has no transparency; without this the clear parts would turn black.
+  const [flat, context] = createCanvas(width, height);
+  context.fillStyle = '#fff';
+  context.fillRect(0, 0, width, height);
+  context.imageSmoothingQuality = 'high';
+  context.drawImage(source, 0, 0, width, height);
+  const blob = await toBlob(flat, 'image/jpeg', quality);
+  release(flat);
+  if (!blob) throw new ConvertError('tooLarge');
+  return blob;
+}
+
+/** Halves the picture until it is close to the size it is needed at; one big jump would leave jagged edges. */
+function shrinkTowards(source: HTMLCanvasElement, width: number): HTMLCanvasElement {
+  let current = source;
+  while (current.width >= width * 2 && current.height > 1) {
+    const [half, context] = createCanvas(Math.ceil(current.width / 2), Math.ceil(current.height / 2));
+    context.imageSmoothingQuality = 'high';
+    context.drawImage(current, 0, 0, half.width, half.height);
+    if (current !== source) release(current);
+    current = half;
+  }
+  return current;
+}
+
+/** Saves a JPG that stays within the limits. */
+export async function encodeWithin(
+  canvas: HTMLCanvasElement, limits: Limits, signal?: AbortSignal,
+): Promise<Fitted<Blob>> {
+  let base = canvas;
+  try {
+    return await fit(canvas.width, canvas.height, limits, (width, height, quality) => {
+      signal?.throwIfAborted();
+      // Sizes only go down, so each step can start from the previous one.
+      const next = shrinkTowards(base, width);
+      if (next !== base && base !== canvas) release(base);
+      base = next;
+      return encodeJpg(base, width, height, quality);
+    });
+  } finally {
+    if (base !== canvas) release(base);
+  }
+}
+
 export async function encode(
   canvas: HTMLCanvasElement, format: OutputFormat, signal?: AbortSignal,
 ): Promise<Blob> {
-  if (format === 'jpg') {
-    // JPG has no transparency; without this the clear parts would turn black.
-    const [flat, context] = createCanvas(canvas.width, canvas.height);
-    context.fillStyle = '#fff';
-    context.fillRect(0, 0, flat.width, flat.height);
-    context.drawImage(canvas, 0, 0);
-    const blob = await toBlob(flat, 'image/jpeg', QUALITY.jpg);
-    release(flat);
-    if (!blob) throw new ConvertError('tooLarge');
-    return blob;
-  }
+  if (format === 'jpg') return encodeJpg(canvas, canvas.width, canvas.height, QUALITY.jpg);
   if (format !== 'avif') {
     const type = `image/${format}`;
     const blob = await toBlob(canvas, type, format === 'webp' ? QUALITY.webp : undefined);

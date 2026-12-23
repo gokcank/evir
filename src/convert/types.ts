@@ -12,6 +12,7 @@ export type ErrorCode =
   | 'unknown' // Not one of the supported types.
   | 'damaged' // Recognised, but it cannot be opened.
   | 'tooLarge' // More pixels than the browser can handle.
+  | 'cannotFit' // Does not go below the size limit while it is still worth looking at.
   | 'engine'; // The extra part for this format could not be downloaded.
 
 export class ConvertError extends Error {

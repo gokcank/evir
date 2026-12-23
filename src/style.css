@@ -55,8 +55,8 @@ header button:last-child { margin-right: -0.75rem; }
 .picker strong { font-size: 2.1rem; line-height: 1.2; }
 
 .more h2 { font: 600 1rem/1.4 var(--body); letter-spacing: 0; }
-#notice { background: var(--surface); border: 1px solid var(--line); border-radius: 0.6rem; padding: 0.75rem 1rem; margin-bottom: 1rem; }
 .goals { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-top: 0.6rem; }
+.goals [aria-pressed='true'], .chips [aria-pressed='true'] { box-shadow: inset 0 0 0 2px var(--primary); }
 .goals button { flex: auto; min-height: 3rem; padding-inline: 0.75rem; background: var(--surface); border: 1px solid var(--line); border-radius: 0.5rem; font-weight: 600; font-size: 0.925rem; }
 .privacy { display: flex; align-items: center; gap: 0.75rem; margin-top: 1.35rem; }
 .privacy strong, .privacy span { display: block; }
@@ -113,20 +113,31 @@ fieldset label:has(:focus-visible) { outline: 3px solid var(--primary); outline-
 .add { display: flex; align-items: center; justify-content: center; gap: 0.6rem; width: 100%; min-height: 3.5rem; margin-top: 0.6rem; border: 2px dashed var(--muted); border-radius: 0.6rem; font-weight: 600; }
 
 .target { display: flex; flex-direction: column; flex: 1; }
-#formats { margin: 0; }
-#formats legend { font: 700 1.5rem/1.2 var(--display); letter-spacing: -0.02em; margin-bottom: 0.8rem; }
-.formats { display: grid; gap: 0.6rem; }
-.formats label { gap: 0.8rem; min-height: 4rem; padding: 0.7rem 0.9rem; background: var(--surface); border: 1px solid var(--line); border-radius: 0.6rem; font-weight: 400; }
-.formats strong { display: block; font: 600 1.15rem/1.3 var(--display); }
-.formats span span { font-size: 0.875rem; }
-.formats label:has(:checked) { background: var(--primary); border-color: var(--primary); color: var(--on-primary); }
-#formats:disabled label:not(:has(:checked)) { opacity: 0.5; }
-#formats:disabled :is(label, input) { cursor: default; }
+#goals, #formats { margin: 0; }
+:is(#goals, #formats) legend { font: 700 1.5rem/1.2 var(--display); letter-spacing: -0.02em; margin-bottom: 0.8rem; }
+.cards { display: grid; gap: 0.6rem; }
+.cards label { gap: 0.8rem; min-height: 4rem; padding: 0.7rem 0.9rem; background: var(--surface); border: 1px solid var(--line); border-radius: 0.6rem; font-weight: 400; }
+.cards strong { display: block; font: 600 1.15rem/1.3 var(--display); }
+.cards span span { font-size: 0.875rem; }
+.cards label:has(:checked) { background: var(--primary); border-color: var(--primary); color: var(--on-primary); }
+#kb-panel { margin-top: 0.6rem; padding: 0.9rem; background: var(--surface); border: 1px solid var(--line); border-radius: 0.6rem; }
+.kb-box { display: flex; align-items: center; gap: 0.6rem; margin-block: 0.6rem; }
+.kb-box input { position: static; width: 7.5rem; height: 3.25rem; padding-inline: 0.75rem; opacity: 1; cursor: text; border: 2px solid var(--primary); border-radius: 0.5rem; background: var(--bg); color: var(--text); font: 700 1.5rem var(--display); }
+.kb-box input[aria-invalid='true'] { border-color: var(--danger); }
+#kb-error { color: var(--danger); font-size: 0.875rem; }
+#kb-error:not(:empty) { margin-top: 0.6rem; }
+.chips { display: grid; grid-template-columns: repeat(4, 1fr); gap: 0.5rem; }
+.chips button { min-height: 3rem; border: 1px solid var(--line); border-radius: 0.5rem; font-weight: 600; font-size: 0.925rem; }
+.link { align-self: flex-start; min-height: 3rem; font-weight: 600; text-decoration: underline; text-underline-offset: 0.25em; }
+fieldset:disabled .cards label:not(:has(:checked)), fieldset:disabled + .link { opacity: 0.5; }
+fieldset:disabled :is(label, input, button) { cursor: default; }
 .actions:has(.cta:not([hidden])) { position: sticky; bottom: 0; }
 .actions { margin-top: auto; padding-block: 1rem max(0.25rem, env(safe-area-inset-bottom)); background: var(--bg); }
 #work-status { font-weight: 600; }
 .cta { width: 100%; min-height: 3.5rem; border-radius: 0.6rem; background: var(--primary); color: var(--on-primary); font-weight: 600; font-variant-numeric: tabular-nums; }
 .cta.stop { background: none; color: var(--primary); box-shadow: inset 0 0 0 2px var(--primary); }
+.cta:disabled { opacity: 0.5; cursor: default; }
+#plan { font-weight: 600; margin-bottom: 0.6rem; }
 .quiet { margin-top: 0.5rem; }
 #drop-hint { position: fixed; inset: 0.75rem; z-index: 1; display: grid; place-items: center; border: 3px dashed var(--accent); border-radius: 1rem; background: var(--hero); color: var(--on-hero); font: 700 2.5rem var(--display); pointer-events: none; }
 
@@ -147,5 +158,5 @@ fieldset label:has(:focus-visible) { outline: 3px solid var(--primary); outline-
 }
 
 @media (hover: hover) {
-  .goals button:hover, header button:hover { color: var(--text); border-color: var(--text); }
+  .goals button:hover, .chips button:hover, header button:hover { color: var(--text); border-color: var(--text); }
 }
