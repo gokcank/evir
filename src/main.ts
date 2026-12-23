@@ -1,0 +1,84 @@
+import '@fontsource-variable/bricolage-grotesque';
+import '@fontsource-variable/dm-sans';
+import './palettes.css';
+import './style.css';
+import { messages, type MessageKey } from './i18n';
+import { renderIcons } from './icons';
+import {
+  langFromBrowser, parseSettings, pickPalette, resolveTheme, STORAGE_KEY,
+  type Mode, type Palette, type Settings,
+} from './settings';
+
+const root = document.documentElement;
+const systemDark = matchMedia('(prefers-color-scheme: dark)');
+const byId = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
+const sheet = byId<HTMLDialogElement>('appearance');
+const notice = byId('notice');
+
+function load(): string | null {
+  try {
+    return localStorage.getItem(STORAGE_KEY);
+  } catch {
+    return null; // Storage can be blocked; the page still works without memory.
+  }
+}
+
+function save(): void {
+  try {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(settings));
+  } catch {
+    // Same as above.
+  }
+}
+
+let settings: Settings = parseSettings(load(), langFromBrowser(navigator.languages));
+
+function render(): void {
+  const text = messages[settings.lang];
+  const theme = resolveTheme(settings.mode, systemDark.matches);
+  root.lang = settings.lang;
+  root.dataset.palette = settings.palette;
+  root.dataset.theme = theme;
+  document.title = text.title;
+  for (const el of document.querySelectorAll<HTMLElement>('[data-i18n]')) {
+    el.textContent = text[el.dataset.i18n as MessageKey];
+  }
+  for (const el of document.querySelectorAll<HTMLElement>('[data-i18n-label]')) {
+    el.setAttribute('aria-label', text[el.dataset.i18nLabel as MessageKey]);
+  }
+  for (const el of document.querySelectorAll<HTMLElement>('.swatch')) el.dataset.theme = theme;
+  for (const el of document.querySelectorAll<HTMLElement>('#lang [data-lang]')) {
+    el.classList.toggle('current', el.dataset.lang === settings.lang);
+  }
+  for (const input of sheet.querySelectorAll('input')) {
+    input.checked = input.value === (input.name === 'mode' ? settings.mode : settings.palette);
+  }
+}
+
+function update(next: Settings): void {
+  settings = next;
+  save();
+  render();
+}
+
+renderIcons(document);
+render();
+systemDark.addEventListener('change', render);
+
+byId('lang').addEventListener('click', () => {
+  update({ ...settings, lang: settings.lang === 'tr' ? 'en' : 'tr' });
+});
+byId('open-appearance').addEventListener('click', () => sheet.showModal());
+byId('close-appearance').addEventListener('click', () => sheet.close());
+sheet.addEventListener('click', (event) => {
+  if (event.target === sheet) sheet.close(); // A click on the backdrop lands on the dialog itself.
+});
+sheet.addEventListener('change', (event) => {
+  const { name, value } = event.target as HTMLInputElement;
+  update(name === 'mode'
+    ? { ...settings, mode: value as Mode }
+    : pickPalette(settings, value as Palette));
+});
+for (const button of document.querySelectorAll('[data-not-ready]')) {
+  button.addEventListener('click', () => { notice.hidden = false; });
+}

@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="tr" data-palette="murekkep" data-theme="light">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>Evir: fotoğrafını gideceği yere göre hazırla</title>
+    <meta name="description" content="Fotoğrafını WhatsApp, e-posta veya başvuru formu için cihazında hazırla. Ücretsiz ve reklamsız." />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <script>
+      // Sets the colours before first paint. src/settings.ts validates the same value afterwards.
+      (function (root) {
+        var stored = {};
+        try { stored = JSON.parse(localStorage.getItem('evir.settings')) || {}; } catch (e) {}
+        var dark = stored.mode === 'dark' || (stored.mode !== 'light' && matchMedia('(prefers-color-scheme: dark)').matches);
+        root.dataset.theme = dark ? 'dark' : 'light';
+        if (/^(cini|kiremit|erik|altin)$/.test(stored.palette)) root.dataset.palette = stored.palette;
+      })(document.documentElement);
+    </script>
+  </head>
+  <body>
+    <header>
+      <p class="logo" aria-label="Evir" role="img">E<span>v</span>ir</p>
+      <button id="lang" type="button" data-i18n-label="switchLang"><span data-lang="tr">TR</span> / <span data-lang="en">EN</span></button>
+      <button id="open-appearance" type="button" data-i18n-label="appearance"><i data-icon="palette"></i></button>
+    </header>
+
+    <main>
+      <h1 data-i18n="tagline">Evir, çevir, gönder.</h1>
+      <button class="picker" type="button" data-not-ready>
+        <i data-icon="image-plus"></i>
+        <strong data-i18n="pick">Fotoğraf seç</strong>
+        <span data-i18n="pickHint">Bir veya birden fazla</span>
+      </button>
+      <div class="more">
+        <p id="notice" role="status" hidden><span data-i18n="notReady"></span></p>
+        <h2 data-i18n="goalsTitle">Ya da önce yerini seç</h2>
+        <div class="goals">
+          <button type="button" data-not-ready data-i18n="goalWhatsapp">WhatsApp</button>
+          <button type="button" data-not-ready data-i18n="goalEmail">E-posta</button>
+          <button type="button" data-not-ready data-i18n="goalForm">Başvuru formu</button>
+        </div>
+        <div class="privacy">
+          <i data-icon="shield-check"></i>
+          <p><strong data-i18n="privacy">Dosyan cihazından çıkmaz.</strong><span data-i18n="privacyHint">Dönüştürme bu cihazda yapılır.</span></p>
+        </div>
+      </div>
+    </main>
+
+    <dialog id="appearance" aria-labelledby="appearance-title">
+      <div class="sheet">
+        <div class="sheet-head">
+          <h2 id="appearance-title" data-i18n="appearance">Görünüm</h2>
+          <button id="close-appearance" type="button" data-i18n-label="close"><i data-icon="x"></i></button>
+        </div>
+        <fieldset>
+          <legend data-i18n="theme">Tema</legend>
+          <div class="modes">
+            <label><input type="radio" name="mode" value="light" /><i data-icon="sun"></i><span data-i18n="light">Açık</span></label>
+            <label><input type="radio" name="mode" value="dark" /><i data-icon="moon"></i><span data-i18n="dark">Koyu</span></label>
+            <label><input type="radio" name="mode" value="auto" /><i data-icon="contrast"></i><span data-i18n="auto">Otomatik</span></label>
+          </div>
+        </fieldset>
+        <fieldset>
+          <legend data-i18n="color">Renk</legend>
+          <div class="palettes">
+            <label><input type="radio" name="palette" value="murekkep" /><span class="swatch" data-palette="murekkep" data-theme="light"><b></b><b></b><b></b></span><span data-i18n="murekkep">Mürekkep + limon</span><i class="tick" data-icon="check"></i></label>
+            <label><input type="radio" name="palette" value="cini" /><span class="swatch" data-palette="cini" data-theme="light"><b></b><b></b><b></b></span><span data-i18n="cini">Çini</span><i class="tick" data-icon="check"></i></label>
+            <label><input type="radio" name="palette" value="kiremit" /><span class="swatch" data-palette="kiremit" data-theme="light"><b></b><b></b><b></b></span><span data-i18n="kiremit">Kiremit</span><i class="tick" data-icon="check"></i></label>
+            <label><input type="radio" name="palette" value="erik" /><span class="swatch" data-palette="erik" data-theme="light"><b></b><b></b><b></b></span><span data-i18n="erik">Erik</span><i class="tick" data-icon="check"></i></label>
+            <label><input type="radio" name="palette" value="altin" /><span class="swatch" data-palette="altin" data-theme="light"><b></b><b></b><b></b></span><span data-i18n="altin">Siyah + altın</span><i class="tick" data-icon="check"></i></label>
+          </div>
+        </fieldset>
+      </div>
+    </dialog>
+
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>
