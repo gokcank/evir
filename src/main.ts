@@ -2,10 +2,12 @@ import '@fontsource-variable/bricolage-grotesque';
 import '@fontsource-variable/dm-sans';
 import './palettes.css';
 import './style.css';
+import { initClean } from './clean';
 import { initFiles } from './files';
 import { messages, type MessageKey } from './i18n';
 import { renderIcons } from './icons';
 import { currentPage, initPages } from './pages';
+import { initPick } from './pick';
 import { initOffline } from './offline';
 import {
   langFromBrowser, parseSettings, pickPalette, resolveTheme, STORAGE_KEY,
@@ -36,7 +38,16 @@ function save(): void {
 let settings: Settings = parseSettings(load(), langFromBrowser(navigator.languages));
 
 const pages = initPages(() => render());
-const files = initFiles(() => settings.lang, () => pages.open('photo'));
+const files = initFiles(() => settings.lang);
+const clean = initClean(() => settings.lang, (file) => {
+  pages.open('photo');
+  files.add([file]);
+});
+initPick((chosen, dropped) => {
+  if (currentPage() === 'meta') return clean.add(chosen);
+  if (dropped) pages.open('photo');
+  files.add(chosen);
+});
 
 function render(): void {
   const text = messages[settings.lang];
@@ -44,7 +55,7 @@ function render(): void {
   root.lang = settings.lang;
   root.dataset.palette = settings.palette;
   root.dataset.theme = theme;
-  document.title = currentPage() === 'photo' ? text.titlePhoto : text.title;
+  document.title = { home: text.title, photo: text.titlePhoto, meta: text.titleMeta }[currentPage()];
   document.querySelector<HTMLMetaElement>('meta[name="theme-color"]')!.content = getComputedStyle(root).getPropertyValue('--bg').trim();
   for (const el of document.querySelectorAll<HTMLElement>('[data-i18n]')) {
     el.textContent = text[el.dataset.i18n as MessageKey];
@@ -60,6 +71,7 @@ function render(): void {
     input.checked = input.value === (input.name === 'mode' ? settings.mode : settings.palette);
   }
   files.render();
+  clean.render();
 }
 
 function update(next: Settings): void {
@@ -73,8 +85,8 @@ render();
 systemDark.addEventListener('change', render);
 
 initOffline(() => {
-  byId('promise').dataset.i18n = 'offline' satisfies MessageKey;
-  byId('promise-hint').dataset.i18n = 'privacy' satisfies MessageKey;
+  for (const el of document.querySelectorAll<HTMLElement>('.promise')) el.dataset.i18n = 'offline' satisfies MessageKey;
+  for (const el of document.querySelectorAll<HTMLElement>('.promise-hint')) el.dataset.i18n = 'privacy' satisfies MessageKey;
   render();
 });
 

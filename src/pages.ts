@@ -1,5 +1,5 @@
 /** Every tool has its own address below the site's base; index.html reads the same names before first paint. */
-export const PAGES = { home: '', photo: 'foto/' } as const;
+export const PAGES = { home: '', photo: 'foto/', meta: 'meta/' } as const;
 export type Page = keyof typeof PAGES;
 
 const BASE = import.meta.env.BASE_URL;
@@ -17,8 +17,8 @@ function show(page: Page): void {
   for (const dialog of document.querySelectorAll('dialog')) dialog.close();
   root().dataset.page = page;
   scrollTo(0, 0);
-  // Tells screen readers where they are now. The photo tool has two headings, of which one is hidden.
-  const headings = document.querySelectorAll<HTMLElement>(`[data-view="${page}"] h1`);
+  // Tells screen readers where they are now. A tool has two headings, of which one is hidden.
+  const headings = document.querySelectorAll<HTMLElement>(`[data-view~="${page}"] h1`);
   [...headings].find((heading) => heading.offsetParent)?.focus({ preventScroll: true });
 }
 

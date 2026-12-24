@@ -41,7 +41,7 @@ const SMALL_SIDE = 800;
 
 const errorCode = (error: unknown): ErrorCode => (error instanceof ConvertError ? error.code : 'damaged');
 
-function drawThumbnail(target: HTMLCanvasElement, picture: HTMLCanvasElement): void {
+export function drawThumbnail(target: HTMLCanvasElement, picture: HTMLCanvasElement): void {
   const side = Math.min(picture.width, picture.height);
   const context = target.getContext('2d')!;
   context.imageSmoothingQuality = 'high';
@@ -51,18 +51,16 @@ function drawThumbnail(target: HTMLCanvasElement, picture: HTMLCanvasElement): v
   );
 }
 
-/** `open` brings the photo tool to the screen. */
-export function initFiles(getLang: () => Lang, open: () => void): { render: () => void } {
+/** The tool that makes photos ready for where they are going. */
+export function initFiles(getLang: () => Lang): { render: () => void; add: (files: Iterable<File>) => void } {
   const byId = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
   const start = byId('start');
   const work = byId('work');
   const title = byId('files-title');
   const list = byId('file-list');
-  const input = byId<HTMLInputElement>('file-input');
   const convertButton = byId<HTMLButtonElement>('convert');
   const status = byId('work-status');
   const zipHint = byId('zip-hint');
-  const dropHint = byId('drop-hint');
   const rowTemplate = byId<HTMLTemplateElement>('file-row');
 
   let items: Item[] = [];
@@ -84,7 +82,7 @@ export function initFiles(getLang: () => Lang, open: () => void): { render: () =
 
   const report = initReport(t, getLang);
 
-  const saveAll = initSaveAll(t);
+  const saveAll = initSaveAll(t, { zip: 'save-all', share: 'share-all', status: 'all-status' });
 
   const finished = ({ file, type, animated = false, size, metadata = null, result }: Item): Finished =>
     ({ file, source: { type: type!, animated, size: size!, metadata }, result: result! });
@@ -309,35 +307,10 @@ export function initFiles(getLang: () => Lang, open: () => void): { render: () =
     if (items.length === 1 && first?.state === 'done') openReport(first);
   }
 
-  for (const button of document.querySelectorAll('[data-pick], [data-goal]')) {
-    button.addEventListener('click', () => input.click());
-  }
-  input.addEventListener('change', () => {
-    add([...(input.files ?? [])]);
-    input.value = ''; // Lets the same file be chosen again after it was removed.
-  });
-
   convertButton.addEventListener('click', () => {
     if (run) run.stop.abort();
     else void convertAll();
   });
 
-  const hasFiles = (event: DragEvent) => event.dataTransfer?.types.includes('Files') ?? false;
-  window.addEventListener('dragover', (event) => {
-    if (!hasFiles(event)) return;
-    event.preventDefault(); // Without this the browser opens the file and leaves the page.
-    dropHint.hidden = false;
-  });
-  window.addEventListener('dragleave', (event) => {
-    if (!event.relatedTarget) dropHint.hidden = true;
-  });
-  window.addEventListener('drop', (event) => {
-    if (!hasFiles(event)) return;
-    event.preventDefault();
-    dropHint.hidden = true;
-    open();
-    add([...event.dataTransfer!.files]);
-  });
-
-  return { render };
+  return { render, add };
 }

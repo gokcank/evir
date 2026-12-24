@@ -158,30 +158,15 @@ export function adaptExif(tiff: Uint8Array, [width, height]: [number, number]): 
   return copy.slice(0, Math.max(...inUse.map(({ to }) => to)));
 }
 
-/** Writes a new block that holds only the given details; null when there is nothing to keep. */
-export function buildExif({ location, date, dateOffset, make, model, orientation = 1 }: Kept): Bytes | null {
-  type Field = [tag: number, type: number, value: Uint8Array | number];
-  const string = (tag: number, value?: string): Field[] => (value ? [[tag, 2, text(`${value}\0`)]] : []);
-  const angle = (tag: number, value: number): Field => {
-    const parts = Math.round(Math.abs(value) * 3600 * 10_000); // Ten thousandths of a second are a few millimetres.
-    const seconds = parts % 600_000;
-    const minutes = (parts - seconds) / 600_000;
-    return [tag, 5, join([Math.floor(minutes / 60), 1, minutes % 60, 1, seconds, 10_000].map((n) => uint32(n)))];
-  };
+type Field = [tag: number, type: number, value: Uint8Array | number];
 
-  const main: Field[] = [...string(TAG.make, make), ...string(TAG.model, model)];
-  if (orientation !== 1) main.push([TAG.orientation, 3, orientation]);
-  const details: Field[] = [...string(TAG.dateOriginal, date), ...(date ? string(TAG.offsetOriginal, dateOffset) : [])];
-  if (details.length) details.unshift([0x9000, 7, text('0232')]);
-  const place: Field[] = location ? [
-    [0, 1, Uint8Array.of(2, 3, 0, 0)],
-    ...string(1, location.latitude < 0 ? 'S' : 'N'), angle(2, location.latitude),
-    ...string(3, location.longitude < 0 ? 'W' : 'E'), angle(4, location.longitude),
-  ] : [];
+/** Puts the three lists into one block; null when all of them are empty. */
+function writeBlock(main: Field[], details: Field[], place: Field[]): Bytes | null {
   // The positions are filled in below.
   if (details.length) main.push([TAG.exif, 4, 0]);
   if (place.length) main.push([TAG.gps, 4, 0]);
   if (main.length === 0) return null;
+  for (const fields of [main, details, place]) fields.sort(([a], [b]) => a - b); // The format asks for this order.
 
   const directorySize = (fields: Field[]) => {
     if (fields.length === 0) return 0;
@@ -219,4 +204,81 @@ export function buildExif({ location, date, dateOffset, make, model, orientation
   write(details, detailsAt);
   write(place, placeAt);
   return out;
+}
+
+/** Writes a new block that holds only the given details; null when there is nothing to keep. */
+export function buildExif({ location, date, dateOffset, make, model, orientation = 1 }: Kept): Bytes | null {
+  const string = (tag: number, value?: string): Field[] => (value ? [[tag, 2, text(`${value}\0`)]] : []);
+  const angle = (tag: number, value: number): Field => {
+    const parts = Math.round(Math.abs(value) * 3600 * 10_000); // Ten thousandths of a second are a few millimetres.
+    const seconds = parts % 600_000;
+    const minutes = (parts - seconds) / 600_000;
+    return [tag, 5, join([Math.floor(minutes / 60), 1, minutes % 60, 1, seconds, 10_000].map((n) => uint32(n)))];
+  };
+
+  const main: Field[] = [...string(TAG.make, make), ...string(TAG.model, model)];
+  if (orientation !== 1) main.push([TAG.orientation, 3, orientation]);
+  const details: Field[] = [...string(TAG.dateOriginal, date), ...(date ? string(TAG.offsetOriginal, dateOffset) : [])];
+  if (details.length) details.unshift([0x9000, 7, text('0232')]);
+  const place: Field[] = location ? [
+    [0, 1, Uint8Array.of(2, 3, 0, 0)],
+    ...string(1, location.latitude < 0 ? 'S' : 'N'), angle(2, location.latitude),
+    ...string(3, location.longitude < 0 ? 'W' : 'E'), angle(4, location.longitude),
+  ] : [];
+  return writeBlock(main, details, place);
+}
+
+/** What the user wants gone. */
+export interface Remove { location: boolean; date: boolean; camera: boolean; other: boolean }
+
+const DATE_TAGS = [TAG.dateTime, TAG.dateOriginal, TAG.dateDigitized, TAG.offset, TAG.offsetOriginal, TAG.offsetDigitized];
+const SECOND_FRACTIONS = [0x9290, 0x9291, 0x9292];
+const GPS_DATE_TAGS = [0x07, 0x1d];
+/** Lens, software and serial numbers give the model away: "iPhone 15 back camera" or a Samsung firmware name. */
+const CAMERA_TAGS = [TAG.make, TAG.model, 0x0131, 0x013c, 0xa420, 0xa431, 0xa432, 0xa433, 0xa434, 0xa435];
+/** Describe the picture itself, plus the photographer's name and copyright notice. */
+const PLAIN_MAIN = [0x011a, 0x011b, 0x0128, 0x013b, 0x0213, 0x8298];
+/**
+ * Numbers the camera chose for the shot, and its owner's name. Comments and the maker's own block are missing on purpose:
+ * nobody can tell what is inside.
+ */
+const PLAIN_SETTINGS = [
+  0x829a, 0x829d, 0x8822, 0x8827, 0x8830, 0x8831, 0x8832, 0x8833, 0x8834, 0x8835, 0x9000, 0x9101, 0x9102, 0x9201, 0x9202, 0x9203,
+  0x9204, 0x9205, 0x9206, 0x9207, 0x9208, 0x9209, 0x920a, 0x9214, 0xa000, 0xa001, 0xa002, 0xa003, 0xa20e, 0xa20f, 0xa210, 0xa214,
+  0xa215, 0xa217, 0xa300, 0xa301, 0xa401, 0xa402, 0xa403, 0xa404, 0xa405, 0xa406, 0xa407, 0xa408, 0xa409, 0xa40a, 0xa40c, 0xa430,
+];
+const MAX_VALUE = 4096;
+/** Size of the numbers inside each type, which have to be turned around when the byte order changes. */
+const NUMBER_SIZES = [0, 1, 1, 2, 4, 4, 1, 1, 2, 4, 4, 4, 8];
+
+/**
+ * Makes a new block without the parts to remove. Only tags known to be harmless are copied, so a second copy of a place
+ * or date in some unusual corner cannot slip through.
+ */
+export function selectExif(tiff: Uint8Array, remove: Remove): Bytes | null {
+  const opened = openTiff(tiff);
+  if (!opened) return null;
+  const { little, main, exif, gps } = opened;
+  const found = parseExif(tiff);
+  const copy = ({ entries }: Directory, allowed: (tag: number) => boolean): Field[] =>
+    [...entries].filter(([tag, { bytes }]) => allowed(tag) && bytes <= MAX_VALUE).map(([tag, { type, at, bytes }]) => {
+      const value = tiff.slice(at, at + bytes);
+      const size = NUMBER_SIZES[type]!;
+      if (little) for (let i = 0; i + size <= value.length; i += size) value.subarray(i, i + size).reverse();
+      return [tag, type, value];
+    });
+
+  // Without the other details only the dates and places that were shown to the user stay.
+  const dates = remove.date ? [] : !remove.other ? [...DATE_TAGS, ...SECOND_FRACTIONS] : found.date ? DATE_TAGS : [];
+  const camera = remove.camera ? [] : remove.other ? [TAG.make, TAG.model] : CAMERA_TAGS;
+  const plain = remove.other ? [] : [...PLAIN_MAIN, ...PLAIN_SETTINGS];
+  const allowed = new Set<number>([...dates, ...camera, ...plain]);
+  const keepsPlace = !remove.location && (!remove.other || found.location);
+  const fields = copy(main, (tag) => allowed.has(tag));
+  if (found.orientation !== 1) fields.push([TAG.orientation, 3, found.orientation]);
+  return writeBlock(
+    fields,
+    copy(exif, (tag) => allowed.has(tag)),
+    keepsPlace ? copy(gps, (tag) => !(remove.date && GPS_DATE_TAGS.includes(tag))) : [],
+  );
 }

@@ -1,12 +1,12 @@
 import type { InputType, OutputFormat } from '../convert/types';
-import type { Bytes, RawMetadata } from './bytes';
-import { adaptExif, buildExif, parseExif, type Kept, type Metadata } from './exif';
+import { FormatError, type Bytes, type RawMetadata } from './bytes';
+import { adaptExif, buildExif, parseExif, selectExif, type Kept, type Metadata, type Remove } from './exif';
 import { addToAvif, readHeif } from './heif';
 import { readJpeg, rewriteJpeg } from './jpeg';
 import { readPng, rewritePng } from './png';
 import { readWebp, rewriteWebp } from './webp';
 
-export type { Metadata } from './exif';
+export type { Metadata, Remove } from './exif';
 
 const READERS: Partial<Record<InputType, (bytes: Uint8Array) => RawMetadata>> = {
   jpeg: readJpeg, png: readPng, webp: readWebp, heic: readHeif, avif: readHeif,
@@ -60,6 +60,31 @@ export const cleanedFormat = (type: InputType): OutputFormat | null => REWRITERS
 export function cleanFile(bytes: Uint8Array, type: InputType, found: Metadata | null, keep: Keep): Bytes {
   // Without its turning mark a photo taken upright would lie on its side.
   return REWRITERS[type]![1](bytes, buildExif({ ...keptDetails(found, keep), orientation: found?.orientation }));
+}
+
+export const CATEGORIES = ['location', 'date', 'camera', 'other'] as const;
+export type Category = (typeof CATEGORIES)[number];
+
+/** Which of the four parts a file holds, in the way they are shown to the user. */
+export const contents = (found: Metadata): Record<Category, boolean> => ({
+  location: !!found.location, date: !!found.date, camera: !!(found.make || found.model), other: found.settings || found.other,
+});
+
+/**
+ * Removes the chosen parts; the picture data is copied byte for byte. Captions, previews, hidden videos and the camera
+ * maker's own block always go too, because they may hold another copy of a place or date and cannot be checked.
+ */
+export function removeParts(bytes: Bytes, type: InputType, remove: Remove): Bytes {
+  const found = readMetadata(bytes, type);
+  const rewrite = REWRITERS[type]?.[1];
+  if (!found || !rewrite) throw new FormatError('cannot be read');
+  if (!Object.values(contents(found)).some(Boolean)) return bytes;
+  const { exif } = READERS[type]!(bytes);
+  const cleaned = rewrite(bytes, exif ? selectExif(exif, remove) : null);
+  // The promise is checked on the new file itself.
+  const left = readMetadata(cleaned, type);
+  if (!left || CATEGORIES.some((part) => remove[part] && contents(left)[part])) throw new FormatError('something was left');
+  return cleaned;
 }
 
 /** What goes from the old file into the new one. */

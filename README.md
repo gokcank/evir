@@ -1,12 +1,15 @@
 # Evir
 
-**Pick it, fit it, send it.** Evir gets your photos ready for where they are going: WhatsApp, email, Instagram,
-a website, a printer or an online form with a size limit. It is free, has no ads, and does all the work in your browser, so files never
+**Pick it, fit it, send it.** Evir is a set of tools for your photos. One gets them ready for where they are going:
+WhatsApp, email, Instagram, a website, a printer or an online form with a size limit. The other shows what is written
+inside them and removes what you pick. It is free, has no ads, and does all the work in your browser, so files never
 leave your device.
 
 **Open it: <https://gokcank.github.io/evir/>**
 
 ## What it does
+
+### Prepare photos
 
 - Open JPG, PNG, WebP, AVIF, HEIC, GIF (first frame), BMP and SVG; save as JPG, PNG, WebP or AVIF
 - Six goals: WhatsApp, email, online forms with a KB limit, websites (WebP or JPG, at most 1920 pixels), Instagram, where
@@ -16,6 +19,18 @@ leave your device.
 - A plain report of what changed, with a before/after comparison
 - Shows the location, date and camera details hidden in a photo. They stay unless you choose to remove them, and the
   date and camera model can be kept on their own
+
+### Clean Metadata
+
+- Shows the location, date, phone or camera model and other details inside a photo; nothing is selected for you
+- Removes only what you pick from JPG, PNG and WebP files, without touching the picture or its quality
+- Captions, previews, embedded videos and the camera maker's own notes are always removed as well, because they can hold
+  another copy of the location or date
+- Checks the new file before offering it, and lists what was removed and what is still inside
+- HEIC and AVIF details are shown too; removing them happens in Prepare photos, while making a new file
+
+### Everywhere
+
 - Works offline after the first visit and can be added to the home screen; opening HEIC and saving AVIF need a
   connection the first time they are used
 - Turkish and English, five colour palettes, light and dark themes
@@ -37,9 +52,12 @@ npm run build      # type check and production build
 
 **Evir, çevir, gönder.** Evir, fotoğraflarını gideceği yere göre hazırlar: WhatsApp, e-posta, Instagram, web sitesi, baskı veya boyut sınırı
 olan bir başvuru formu. Ücretsiz ve reklamsızdır. Bütün işi tarayıcında yapar, yani dosyaların
-cihazından çıkmaz. İlk açılıştan sonra internetsiz de çalışır ve ana ekrana eklenebilir. Fotoğraftaki konum, tarih ve
-kamera bilgisini gösterir, istersen siler; sonunda neyin değiştiğini açıkça yazar. Birden çok fotoğrafı ZIP olarak birlikte indirebilir
+cihazından çıkmaz. İlk açılıştan sonra internetsiz de çalışır ve ana ekrana eklenebilir. Sonunda neyin değiştiğini açıkça yazar. Birden çok fotoğrafı ZIP olarak birlikte indirebilir
 veya hepsini paylaşabilirsin.
+
+**Meta Temizle** aracı fotoğrafın içinde yazan konumu, çekim tarihini, telefon veya kamera modelini ve diğer ayrıntıları
+gösterir, yalnızca seçtiklerini siler. Görüntüye dokunmaz, kalitesi değişmez. Kopyası kalmasın diye açıklama, önizleme ve
+gömülü video gibi ekleri de siler. JPG, PNG ve WebP dosyalarında çalışır.
 
 ## License
 

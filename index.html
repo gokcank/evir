@@ -18,13 +18,14 @@
         root.dataset.theme = dark ? 'dark' : 'light';
         if (/^(cini|kiremit|erik|altin)$/.test(stored.palette)) root.dataset.palette = stored.palette;
         if (/\/foto\/?$/.test(location.pathname)) root.dataset.page = 'photo';
+        if (/\/meta\/?$/.test(location.pathname)) root.dataset.page = 'meta';
       })(document.documentElement);
     </script>
   </head>
   <body>
     <header>
       <p class="logo" data-view="home" aria-label="Evir" role="img">E<span>v</span>ir</p>
-      <a class="back" data-view="photo" href="%BASE_URL%" data-page-link="home" data-i18n-label="backHome"><i data-icon="chevron-left"></i><span class="logo">E<span>v</span>ir</span></a>
+      <a class="back" data-view="photo meta" href="%BASE_URL%" data-page-link="home" data-i18n-label="backHome"><i data-icon="chevron-left"></i><span class="logo">E<span>v</span>ir</span></a>
       <button id="lang" type="button" data-i18n-label="switchLang"><span data-lang="tr">TR</span> / <span data-lang="en">EN</span></button>
       <button id="open-appearance" type="button" data-i18n-label="appearance"><i data-icon="palette"></i></button>
     </header>
@@ -41,6 +42,15 @@
           <p data-i18n="photoToolHint">Gideceği yere göre küçült veya formatını değiştir.</p>
           <p class="places" data-i18n="photoToolPlaces">WhatsApp, e-posta, form, Instagram, web sitesi, baskı</p>
         </a>
+        <a class="tool" href="%BASE_URL%meta/" data-page-link="meta">
+          <ul class="found" aria-hidden="true">
+            <li><i data-icon="map-pin"></i><s>41,0082 / 28,9784</s></li>
+            <li><i data-icon="calendar"></i><s>12.03.2026 14:05</s></li>
+            <li><i data-icon="camera"></i><s>iPhone 15</s></li>
+          </ul>
+          <h2><span data-i18n="metaTool">Meta Temizle</span><i data-icon="arrow-right"></i></h2>
+          <p data-i18n="metaToolHint">Fotoğrafın içindeki konum, tarih ve kamera bilgisini gör, istediğini sil.</p>
+        </a>
       </div>
       <p class="home-drop" data-i18n="homeDrop">Fotoğrafı bu sayfaya bırakırsan Fotoğraf hazırla’da açılır.</p>
       <ul class="trust">
@@ -54,7 +64,7 @@
       </p>
     </main>
 
-    <main id="start" data-view="photo">
+    <main id="start" class="start" data-view="photo">
       <div>
         <h1 tabindex="-1" data-i18n="photoTool">Fotoğraf hazırla</h1>
         <p class="lead" data-i18n="photoLead">Gideceği yeri seç, gerisini Evir ayarlasın.</p>
@@ -76,15 +86,15 @@
         </div>
         <div class="privacy">
           <i data-icon="shield-check"></i>
-          <p><strong id="promise" data-i18n="privacy">Dosyan cihazından çıkmaz.</strong><span id="promise-hint" data-i18n="privacyHint">Dönüştürme bu cihazda yapılır.</span></p>
+          <p><strong class="promise" data-i18n="privacy">Dosyan cihazından çıkmaz.</strong><span class="promise-hint" data-i18n="privacyHint">Dönüştürme bu cihazda yapılır.</span></p>
         </div>
       </div>
     </main>
 
-    <main id="work" data-view="photo" hidden>
+    <main id="work" class="work" data-view="photo" hidden>
       <section class="files" aria-labelledby="files-title">
         <h1 id="files-title" tabindex="-1"></h1>
-        <ul id="file-list"></ul>
+        <ul id="file-list" class="file-list"></ul>
         <button class="add" type="button" data-pick><i data-icon="image-plus"></i><span data-i18n="addMore">Fotoğraf ekle</span></button>
       </section>
       <section id="target" class="target">
@@ -171,6 +181,64 @@
       </section>
     </main>
 
+    <main id="meta-start" class="start" data-view="meta">
+      <div>
+        <h1 tabindex="-1" data-i18n="metaTool">Meta Temizle</h1>
+        <p class="lead" data-i18n="metaLead">Fotoğrafın içinde ne yazdığını gör, istediğini sil. Görüntünün kalitesi değişmez.</p>
+      </div>
+      <button class="picker" type="button" data-pick>
+        <i data-icon="image-plus"></i>
+        <strong data-i18n="pick">Fotoğraf seç</strong>
+        <span data-i18n="pickHint">Bir veya birden fazla</span>
+      </button>
+      <div class="more">
+        <div class="privacy">
+          <i data-icon="shield-check"></i>
+          <p><strong class="promise" data-i18n="privacy">Dosyan cihazından çıkmaz.</strong><span class="promise-hint" data-i18n="metaPrivacyHint">Okuma ve silme bu cihazda yapılır.</span></p>
+        </div>
+      </div>
+    </main>
+
+    <main id="meta-work" class="work" data-view="meta" hidden>
+      <section class="files" aria-labelledby="meta-title">
+        <h1 id="meta-title" tabindex="-1"></h1>
+        <ul id="meta-list" class="file-list"></ul>
+        <button id="meta-add" class="add" type="button" data-pick><i data-icon="image-plus"></i><span data-i18n="addMore">Fotoğraf ekle</span></button>
+      </section>
+      <section id="meta-choose" class="target">
+        <div class="parts-head">
+          <h2 id="meta-parts-title" data-i18n="partsTitle">Silinecekleri seç</h2>
+          <button id="meta-all" class="link" type="button"></button>
+        </div>
+        <div id="meta-parts" class="parts" role="group" aria-labelledby="meta-parts-title">
+          <label class="check"><input type="checkbox" autocomplete="off" data-part="location" /><span><span data-i18n="partLocation">Konum</span><small></small></span><i data-icon="map-pin"></i></label>
+          <label class="check"><input type="checkbox" autocomplete="off" data-part="date" /><span><span data-i18n="partDate">Çekim tarihi</span><small></small></span><i data-icon="calendar"></i></label>
+          <label class="check"><input type="checkbox" autocomplete="off" data-part="camera" /><span><span data-i18n="partCamera">Telefon veya kamera modeli</span><small></small></span><i data-icon="camera"></i></label>
+          <label class="check"><input type="checkbox" autocomplete="off" data-part="other" /><span><span data-i18n="partOther">Diğer ayrıntılar</span><small></small></span><i data-icon="info"></i></label>
+        </div>
+        <p id="meta-none" role="status" hidden></p>
+        <div class="actions">
+          <p id="meta-plan" role="status"></p>
+          <p id="meta-hint" hidden></p>
+          <button id="meta-remove" class="cta" type="button" data-i18n="removeChosen">Seçilenleri sil</button>
+          <p class="quiet" data-i18n="privacy">Dosyan cihazından çıkmaz.</p>
+        </div>
+      </section>
+      <section id="meta-done" class="target" aria-labelledby="meta-done-title" hidden>
+        <h2 id="meta-done-title"></h2>
+        <ul id="meta-changes" class="changes"></ul>
+        <button id="meta-again" class="link" type="button" data-i18n="changeChoice">Seçimi değiştir</button>
+        <div class="actions">
+          <p id="meta-status" role="status"></p>
+          <div class="all-actions">
+            <button id="meta-share" class="cta stop" type="button" hidden><i data-icon="share-2"></i><span></span></button>
+            <button id="meta-save" class="cta" type="button" hidden><i data-icon="download"></i><span></span></button>
+          </div>
+          <p id="meta-original" class="quiet" data-i18n="originalStays">Yeni bir dosya kaydedilir, eskisi olduğu gibi kalır.</p>
+        </div>
+      </section>
+    </main>
+
     <input id="file-input" type="file" multiple hidden accept="image/*,.heic,.heif,.avif,.svg" />
     <p id="drop-hint" hidden data-i18n="dropHere">Buraya bırak</p>
 
@@ -207,7 +275,7 @@
         <p id="compare-error" class="quiet" hidden data-i18n="compareError">Karşılaştırma bu tarayıcıda gösterilemiyor.</p>
         <p id="report-size"></p>
         <h3 data-i18n="whatChanged">Ne değişti?</h3>
-        <ul id="changes"></ul>
+        <ul id="changes" class="changes"></ul>
         <div class="report-actions">
           <button id="share" class="cta stop" type="button"><i data-icon="share-2"></i><span data-i18n="share">Paylaş</span></button>
           <button id="report-save" class="cta" type="button"><i data-icon="download"></i><span data-i18n="download">İndir</span></button>

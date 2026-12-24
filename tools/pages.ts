@@ -5,7 +5,10 @@ import type { Plugin } from 'vite';
 import { messages } from '../src/i18n';
 
 /** GitHub Pages needs a file at every address, so each tool gets a copy of the page with its own title. */
-const COPIES = { foto: { title: messages.tr.titlePhoto, description: messages.tr.photoLead } };
+const COPIES = {
+  foto: { title: messages.tr.titlePhoto, description: messages.tr.photoLead },
+  meta: { title: messages.tr.titleMeta, description: messages.tr.metaToolHint },
+};
 
 function swap(html: string, pattern: RegExp, text: string): string {
   if (!pattern.test(html)) throw new Error(`index.html has nothing like ${pattern}`);

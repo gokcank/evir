@@ -17,6 +17,7 @@ import image from 'lucide-static/icons/image.svg?raw';
 import imagePlus from 'lucide-static/icons/image-plus.svg?raw';
 import info from 'lucide-static/icons/info.svg?raw';
 import mail from 'lucide-static/icons/mail.svg?raw';
+import mapPin from 'lucide-static/icons/map-pin.svg?raw';
 import mapPinOff from 'lucide-static/icons/map-pin-off.svg?raw';
 import messageCircle from 'lucide-static/icons/message-circle.svg?raw';
 import moon from 'lucide-static/icons/moon.svg?raw';
@@ -26,6 +27,7 @@ import scaling from 'lucide-static/icons/scaling.svg?raw';
 import share2 from 'lucide-static/icons/share-2.svg?raw';
 import shieldCheck from 'lucide-static/icons/shield-check.svg?raw';
 import sun from 'lucide-static/icons/sun.svg?raw';
+import trash2 from 'lucide-static/icons/trash-2.svg?raw';
 import triangleAlert from 'lucide-static/icons/triangle-alert.svg?raw';
 import wifiOff from 'lucide-static/icons/wifi-off.svg?raw';
 import x from 'lucide-static/icons/x.svg?raw';
@@ -33,8 +35,8 @@ import x from 'lucide-static/icons/x.svg?raw';
 const icons: Record<string, string> = {
   'arrow-right': arrowRight, calendar, camera, check, 'chevron-down': chevronDown, 'chevron-left': chevronLeft, 'chevrons-left-right': chevronsLeftRight,
   'clipboard-list': clipboardList, contrast, crop, download, frame, globe, grid, heart, image, 'image-plus': imagePlus, info, mail,
-  'map-pin-off': mapPinOff, 'message-circle': messageCircle, moon, palette, printer, scaling, 'share-2': share2,
-  'shield-check': shieldCheck, sun, 'triangle-alert': triangleAlert, 'wifi-off': wifiOff, x,
+  'map-pin': mapPin, 'map-pin-off': mapPinOff, 'message-circle': messageCircle, moon, palette, printer, scaling, 'share-2': share2,
+  'shield-check': shieldCheck, sun, 'trash-2': trash2, 'triangle-alert': triangleAlert, 'wifi-off': wifiOff, x,
 };
 
 /** Fills every `<i data-icon="name">` with its inline SVG. */
