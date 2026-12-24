@@ -87,7 +87,7 @@ export function initFiles(getLang: () => Lang): { render: () => void } {
     ({ file, source: { type: type!, animated, size: size!, metadata }, result: result! });
 
   function openReport(item: Item): void {
-    const titles = { whatsapp: 'readyWhatsapp', email: 'readyEmail', form: 'readyForm', instagram: 'readyInstagram' } as const;
+    const titles = { whatsapp: 'readyWhatsapp', email: 'readyEmail', form: 'readyForm', instagram: 'readyInstagram', website: 'readyWebsite' } as const;
     const goal = target.goal();
     report.open(finished(item), t(goal ? titles[goal] : 'readyAny'));
   }
@@ -171,6 +171,7 @@ export function initFiles(getLang: () => Lang): { render: () => void } {
       case 'email': return t('prepareEmail');
       case 'form': return t('prepareForm');
       case 'instagram': return t('prepareInstagram');
+      case 'website': return t('prepareWebsite');
       default: return ready === 1 ? t('convertOne') : t('convertMany', { n: ready });
     }
   }

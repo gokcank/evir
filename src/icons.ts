@@ -8,6 +8,7 @@ import contrast from 'lucide-static/icons/contrast.svg?raw';
 import download from 'lucide-static/icons/download.svg?raw';
 import crop from 'lucide-static/icons/crop.svg?raw';
 import frame from 'lucide-static/icons/frame.svg?raw';
+import globe from 'lucide-static/icons/globe.svg?raw';
 import grid from 'lucide-static/icons/grid-3x3.svg?raw';
 import image from 'lucide-static/icons/image.svg?raw';
 import imagePlus from 'lucide-static/icons/image-plus.svg?raw';
@@ -26,7 +27,7 @@ import x from 'lucide-static/icons/x.svg?raw';
 
 const icons: Record<string, string> = {
   calendar, camera, check, 'chevron-down': chevronDown, 'chevrons-left-right': chevronsLeftRight,
-  'clipboard-list': clipboardList, contrast, crop, download, frame, grid, image, 'image-plus': imagePlus, info, mail,
+  'clipboard-list': clipboardList, contrast, crop, download, frame, globe, grid, image, 'image-plus': imagePlus, info, mail,
   'map-pin-off': mapPinOff, 'message-circle': messageCircle, moon, palette, scaling, 'share-2': share2,
   'shield-check': shieldCheck, sun, 'triangle-alert': triangleAlert, x,
 };

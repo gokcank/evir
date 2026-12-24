@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { fit, type Limits } from '../src/convert/fit';
+import { fit, sizeWithin, type Limits } from '../src/convert/fit';
 import { goalLimits, parseFormKb } from '../src/goals';
 
 /** Behaves like a JPG encoder: bytes grow with pixels and quality, on top of a fixed header. */
@@ -53,6 +53,17 @@ describe('fit', () => {
     const { width, height } = await run(20000, 3, { maxBytes: 2000 });
     expect(width).toBeGreaterThanOrEqual(320);
     expect(height).toBeGreaterThanOrEqual(1);
+  });
+});
+
+describe('sizeWithin', () => {
+  it('shrinks to the limit and never enlarges', () => {
+    const limits = goalLimits('website', 1, 200);
+    expect(sizeWithin(4032, 3024, limits)).toEqual([1920, 1440]);
+    expect(sizeWithin(3024, 4032, limits)).toEqual([1440, 1920]);
+    expect(sizeWithin(800, 600, limits)).toEqual([800, 600]);
+    expect(sizeWithin(30000, 3, limits)).toEqual([1920, 1]);
+    expect(sizeWithin(4032, 3024, {})).toEqual([4032, 3024]);
   });
 });
 

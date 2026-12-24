@@ -1,4 +1,4 @@
-import { addSpace, decode, encode, encodeWithin, hasTransparency, release } from './convert/convert';
+import { addSpace, decode, encode, encodeWithin, hasTransparency, release, shrinkTo } from './convert/convert';
 import type { Limits } from './convert/fit';
 import { ConvertError, type InputType, type OutputFormat } from './convert/types';
 import { feedCrop, placeInFeed } from './frame';
@@ -11,7 +11,7 @@ import {
 import type { Result, Source, Space } from './report';
 
 export interface Order {
-  /** `clean` only removes metadata, `fit` makes a JPG within the limits, `format` saves in the chosen format. */
+  /** `clean` only removes metadata, `fit` keeps within the limits, `format` only changes the format. */
   mode: 'clean' | 'fit' | 'format';
   format: OutputFormat;
   limits: Limits;
@@ -23,18 +23,18 @@ export interface Order {
 const MIME: Record<OutputFormat, string> = { jpg: 'image/jpeg', png: 'image/png', webp: 'image/webp', avif: 'image/avif' };
 const READ_AS: Record<OutputFormat, InputType> = { jpg: 'jpeg', png: 'png', webp: 'webp', avif: 'avif' };
 
-/** A JPG that is already fine keeps its picture as it is; compressing it again would only cost quality. */
-function reuseJpeg(bytes: Bytes, source: Source, { limits, keep }: Order): Bytes | null {
+/** A file that is already fine keeps its picture as it is; compressing it again would only cost quality. */
+function reuse(bytes: Bytes, source: Source, { format, limits, keep }: Order): Bytes | null {
   const { maxSide = Infinity, maxWidth = Infinity, maxBytes = Infinity } = limits;
   // Some places ignore the turning mark, so photos that need it are made upright instead.
   if (!source.metadata || source.metadata.orientation !== 1 || Math.max(...source.size) > maxSide) return null;
   if (source.size[0] > maxWidth) return null;
-  if (isPrintJpeg(bytes)) return null;
+  if (source.type === 'jpeg' && isPrintJpeg(bytes)) return null;
   if (keep.all && bytes.length <= maxBytes) return bytes;
   // Without a hidden video or preview it may still fit.
   const smaller = keep.all
-    ? addDetails(bytes, 'jpg', detailsToCarry(bytes, 'jpeg', source.metadata, keep, source.size, maxBytes)[0]!)
-    : cleanFile(bytes, 'jpeg', source.metadata, keep);
+    ? addDetails(bytes, format, detailsToCarry(bytes, source.type, source.metadata, keep, source.size, maxBytes)[0]!)
+    : cleanFile(bytes, source.type, source.metadata, keep);
   return smaller.length <= maxBytes ? smaller : null;
 }
 
@@ -59,9 +59,11 @@ export async function prepare(file: Blob, source: Source, order: Order, signal: 
     }
   }
 
-  if (source.type === 'jpeg' && format === 'jpg' && !space) {
-    const reused = reuseJpeg(new Uint8Array(await file.arrayBuffer()), source, order);
-    if (reused) return finish(reused, 'jpg', untouched);
+  const fine = format === 'jpg' ? source.type === 'jpeg' && !space
+    : mode === 'fit' && source.type === READ_AS[format] && !source.animated;
+  if (fine) {
+    const reused = reuse(new Uint8Array(await file.arrayBuffer()), source, order);
+    if (reused) return finish(reused, format, untouched);
   }
 
   let picture = await decode(file, source.type, signal);
@@ -81,7 +83,12 @@ export async function prepare(file: Blob, source: Source, order: Order, signal: 
       addDetails(new Uint8Array(await blob.arrayBuffer()), format, choices(size)[choice]!), format,
       { size, recompressed: true, flattened, keptAll: keep.all, ...shape },
     );
-    if (mode === 'format') return await pack(await encode(picture, format, signal), source.size, 0);
+    if (mode === 'format' || format !== 'jpg') {
+      const small = shrinkTo(picture, limits);
+      if (small !== picture) release(picture);
+      picture = small;
+      return await pack(await encode(picture, format, signal), [picture.width, picture.height], 0);
+    }
 
     const sizes = choices([picture.width, picture.height]).map(carriedSize);
     for (let choice = 0; ; choice++) {

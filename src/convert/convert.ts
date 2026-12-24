@@ -1,6 +1,6 @@
 import type { Placement } from '../frame';
 import { decodeHeic, encodeWithEngine } from './engine';
-import { fit, type Fitted, type Limits } from './fit';
+import { fit, sizeWithin, type Fitted, type Limits } from './fit';
 import { ConvertError, type InputType, type OutputFormat } from './types';
 
 /** An SVG has no pixels of its own; small ones are drawn at least this large. */
@@ -148,6 +148,21 @@ function shrinkTowards(source: HTMLCanvasElement, width: number): HTMLCanvasElem
     current = half;
   }
   return current;
+}
+
+/** Makes the photo small enough for the pixel limits. Gives the same canvas back when it already is. */
+export function shrinkTo(source: HTMLCanvasElement, limits: Limits): HTMLCanvasElement {
+  const [width, height] = sizeWithin(source.width, source.height, limits);
+  if (width === source.width && height === source.height) return source;
+  const base = shrinkTowards(source, width);
+  try {
+    const [small, context] = createCanvas(width, height);
+    context.imageSmoothingQuality = 'high';
+    context.drawImage(base, 0, 0, width, height);
+    return small;
+  } finally {
+    if (base !== source) release(base);
+  }
 }
 
 /** Draws the whole photo with empty space around it. */

@@ -41,6 +41,7 @@
           <button type="button" data-goal="email" aria-pressed="false" data-i18n="goalEmail">E-posta</button>
           <button type="button" data-goal="form" aria-pressed="false" data-i18n="goalForm">Başvuru formu</button>
           <button type="button" data-goal="instagram" aria-pressed="false" data-i18n="goalInstagram">Instagram</button>
+          <button type="button" data-goal="website" aria-pressed="false" data-i18n="goalWebsite">Web sitesi</button>
         </div>
         <div class="privacy">
           <i data-icon="shield-check"></i>
@@ -67,6 +68,7 @@
             <label><input type="radio" name="goal" value="email" /><i data-icon="mail"></i><span><strong data-i18n="goalEmail">E-posta</strong><span data-i18n="goalEmailHint">Eke sığacak kadar küçülür</span></span><i class="tick" data-icon="check"></i></label>
             <label><input type="radio" name="goal" value="form" /><i data-icon="clipboard-list"></i><span><strong data-i18n="goalForm">Başvuru formu</strong><span data-i18n="goalFormHint">Verilen KB sınırının altına iner</span></span><i class="tick" data-icon="check"></i></label>
             <label><input type="radio" name="goal" value="instagram" /><i data-icon="grid"></i><span><strong data-i18n="goalInstagram">Instagram</strong><span data-i18n="goalInstagramHint">Akışın genişliğine iner</span></span><i class="tick" data-icon="check"></i></label>
+            <label><input type="radio" name="goal" value="website" /><i data-icon="globe"></i><span><strong data-i18n="goalWebsite">Web sitesi</strong><span data-i18n="goalWebsiteHint">Sayfa daha hızlı açılır</span></span><i class="tick" data-icon="check"></i></label>
           </div>
           <div id="kb-panel" hidden>
             <label for="kb" data-i18n="kbLabel">En fazla kaç KB olsun?</label>
@@ -78,6 +80,14 @@
               <button type="button" data-kb="1000">1 MB</button>
             </div>
             <p id="kb-error" role="alert"></p>
+          </div>
+          <div id="web-panel" hidden>
+            <strong id="web-title" data-i18n="webFormat">Dosya türü</strong>
+            <p data-i18n="webFormatHint">WebP genelde daha küçük olur. Siten kabul etmezse JPG seç.</p>
+            <div class="chips" role="group" aria-labelledby="web-title">
+              <button type="button" data-web="webp">WebP</button>
+              <button type="button" data-web="jpg">JPG</button>
+            </div>
           </div>
           <div id="feed-panel" hidden>
             <strong id="feed-title"></strong>

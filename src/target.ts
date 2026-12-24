@@ -1,5 +1,5 @@
 import type { Limits } from './convert/fit';
-import type { OutputFormat } from './convert/types';
+import { TYPE_LABELS, type OutputFormat } from './convert/types';
 import { formatSize } from './format';
 import type { Keep } from './metadata/metadata';
 import type { Order } from './prepare';
@@ -44,6 +44,8 @@ export function initTarget(t: Translate, getLang: () => Lang, onChange: () => vo
   const feedPanel = byId('feed-panel');
   const addSpace = byId<HTMLInputElement>('add-space');
   const spaceColors = [...document.querySelectorAll<HTMLButtonElement>('[data-space]')];
+  const webPanel = byId('web-panel');
+  const webFormats = [...document.querySelectorAll<HTMLButtonElement>('[data-web]')];
   const strip = byId<HTMLInputElement>('strip');
   const keepDate = byId<HTMLInputElement>('keep-date');
   const keepCamera = byId<HTMLInputElement>('keep-camera');
@@ -54,12 +56,14 @@ export function initTarget(t: Translate, getLang: () => Lang, onChange: () => vo
   let byFormat = false;
   let goal: Goal = 'whatsapp';
   let format: OutputFormat = 'jpg';
+  let webFormat: 'webp' | 'jpg' = 'webp';
   let space: Space = 'white';
   /** Set once a goal was picked on the first screen, so the button shows it. */
   let preselected = false;
 
   const kb = () => parseFormKb(kbInput.value);
   const mode = () => (strip.checked && cleanOnly.checked ? 'clean' : byFormat ? 'format' : 'fit');
+  const saveAs = (): OutputFormat => (byFormat ? format : goal === 'website' ? webFormat : 'jpg');
   const valid = () => mode() !== 'fit' || goal !== 'form' || kb() !== null;
   const limits = (photos: number): Limits => (mode() !== 'fit' ? {} : goalLimits(goal, photos, kb() ?? MAX_FORM_KB));
 
@@ -68,7 +72,7 @@ export function initTarget(t: Translate, getLang: () => Lang, onChange: () => vo
     if (byFormat || !valid()) return '';
     const { maxSide, maxWidth, maxBytes } = limits(photos);
     if (maxWidth) return t('planWidth', { n: maxWidth });
-    if (maxSide) return t('planSide', { n: maxSide });
+    if (maxSide) return t('planSide', { type: TYPE_LABELS[saveAs()], n: maxSide });
     const size = formatSize(maxBytes!, getLang());
     if (goal === 'email' && photos > 1) {
       return t('planEmail', { size, total: formatSize(maxBytes! * photos, getLang()) });
@@ -102,6 +106,8 @@ export function initTarget(t: Translate, getLang: () => Lang, onChange: () => vo
     }
     kbPanel.hidden = goal !== 'form' || cleaning;
     feedPanel.hidden = goal !== 'instagram' || cleaning || misfits === 0;
+    webPanel.hidden = goal !== 'website' || cleaning;
+    for (const button of webFormats) button.setAttribute('aria-pressed', String(button.dataset.web === webFormat));
     byId('feed-title').textContent = t('feedMisfits', { n: misfits });
     const feedText = t(addSpace.checked ? 'feedSpaced' : 'feedCropped');
     if (byId('feed-text').textContent !== feedText) byId('feed-text').textContent = feedText;
@@ -130,8 +136,14 @@ export function initTarget(t: Translate, getLang: () => Lang, onChange: () => vo
     goal = value as Goal;
     onChange();
     // On a phone a panel would otherwise open behind the button at the bottom.
-    for (const panel of [kbPanel, feedPanel]) if (!panel.hidden) panel.scrollIntoView({ block: 'center' });
+    for (const panel of [kbPanel, feedPanel, webPanel]) if (!panel.hidden) panel.scrollIntoView({ block: 'center' });
   });
+  for (const button of webFormats) {
+    button.addEventListener('click', () => {
+      webFormat = button.dataset.web as typeof webFormat;
+      onChange();
+    });
+  }
   for (const button of spaceColors) {
     button.addEventListener('click', () => {
       space = button.dataset.space as Space;
@@ -159,7 +171,7 @@ export function initTarget(t: Translate, getLang: () => Lang, onChange: () => vo
   return {
     goal: () => (mode() === 'fit' ? goal : null),
     mode,
-    format: () => (byFormat ? format : 'jpg'),
+    format: saveAs,
     keep: () => ({ all: !strip.checked, date: keepDate.checked, camera: keepCamera.checked }),
     limits,
     feed: () => (mode() === 'fit' && goal === 'instagram' ? { space: addSpace.checked ? space : null } : null),

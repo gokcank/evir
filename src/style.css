@@ -128,7 +128,7 @@ fieldset label:has(:focus-visible) { outline: 3px solid var(--primary); outline-
 #goals label:last-child:nth-child(odd) { grid-column: 1 / -1; }
 #goals .cards label:not(:last-child:nth-child(odd)) { display: grid; grid-template-columns: 1fr auto; align-content: start; gap: 0.5rem; }
 #goals .cards label:not(:last-child:nth-child(odd)) > span { grid-area: 2 / 1 / auto / -1; }
-:is(#kb-panel, #feed-panel) { margin-top: 0.6rem; padding: 0.9rem; background: var(--surface); border: 1px solid var(--line); border-radius: 0.6rem; }
+:is(#kb-panel, #feed-panel, #web-panel) { margin-top: 0.6rem; padding: 0.9rem; background: var(--surface); border: 1px solid var(--line); border-radius: 0.6rem; }
 .kb-box { display: flex; align-items: center; gap: 0.6rem; margin-block: 0.6rem; }
 .kb-box input { position: static; width: 7.5rem; height: 3.25rem; padding-inline: 0.75rem; opacity: 1; cursor: text; border: 2px solid var(--primary); border-radius: 0.5rem; background: var(--bg); color: var(--text); font: 700 1.5rem var(--display); }
 .kb-box input[aria-invalid='true'] { border-color: var(--danger); }
@@ -136,8 +136,8 @@ fieldset label:has(:focus-visible) { outline: 3px solid var(--primary); outline-
 #kb-error:not(:empty) { margin-top: 0.6rem; }
 .chips { display: grid; grid-template-columns: repeat(4, 1fr); gap: 0.5rem; }
 .chips button { min-height: 3rem; border: 1px solid var(--line); border-radius: 0.5rem; font-weight: 600; font-size: 0.925rem; }
-#feed-text { font-size: 0.925rem; }
-#space-colors { grid-template-columns: repeat(2, 1fr); margin-top: 0.4rem; }
+#feed-text, #web-panel p { font-size: 0.925rem; }
+:is(#space-colors, #web-panel .chips) { grid-template-columns: repeat(2, 1fr); margin-top: 0.4rem; }
 .link { align-self: flex-start; min-height: 3rem; font-weight: 600; text-decoration: underline; text-underline-offset: 0.25em; }
 .target.off :is(#goals, #formats, #toggle-target) { opacity: 0.4; }
 #metadata { margin-top: 0.4rem; padding: 0.4rem 0.9rem 0.9rem; background: var(--surface); border: 1px solid var(--line); border-radius: 0.6rem; }

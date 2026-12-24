@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import html from '../index.html?raw';
 import css from '../src/palettes.css?raw';
+import { GOALS } from '../src/goals';
 import { messages, type MessageKey } from '../src/i18n';
 import { PALETTES, STORAGE_KEY } from '../src/settings';
 
@@ -49,6 +50,13 @@ describe('page', () => {
     const gaps = (text: string) => [...text.matchAll(/\{\w+\}/g)].map(String).sort();
     for (const key of Object.keys(messages.tr) as MessageKey[]) {
       expect(gaps(messages.en[key]), key).toEqual(gaps(messages.tr[key]));
+    }
+  });
+
+  it('offers every goal on both screens', () => {
+    for (const goal of GOALS) {
+      expect(html).toContain(`data-goal="${goal}"`);
+      expect(html).toContain(`name="goal" value="${goal}"`);
     }
   });
 

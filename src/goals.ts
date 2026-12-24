@@ -1,6 +1,6 @@
 import type { Limits } from './convert/fit';
 
-export const GOALS = ['whatsapp', 'email', 'form', 'instagram'] as const;
+export const GOALS = ['whatsapp', 'email', 'form', 'instagram', 'website'] as const;
 export type Goal = (typeof GOALS)[number];
 
 const MB = 1_000_000;
@@ -10,6 +10,9 @@ const MB = 1_000_000;
  * more depending on the device, so this keeps enough for HD without sending needless pixels.
  */
 const WHATSAPP_SIDE = 2048;
+
+/** As wide as a common full-size desktop screen; larger photos mostly make a page slower. */
+const WEBSITE_SIDE = 1920;
 
 /** Instagram makes wider photos this wide itself; doing it here keeps the result in our hands. */
 export const INSTAGRAM_WIDTH = 1080;
@@ -33,6 +36,7 @@ export function parseFormKb(text: string): number | null {
 /** 1 KB counts as 1000 bytes, so the file also fits where a form counts 1024. */
 export function goalLimits(goal: Goal, photos: number, formKb: number): Limits {
   if (goal === 'whatsapp') return { maxSide: WHATSAPP_SIDE };
+  if (goal === 'website') return { maxSide: WEBSITE_SIDE };
   if (goal === 'instagram') return { maxWidth: INSTAGRAM_WIDTH };
   if (goal === 'form') return { maxBytes: formKb * 1000 };
   return { maxBytes: Math.floor(Math.min(EMAIL_EACH, EMAIL_TOTAL / Math.max(1, photos))) };
