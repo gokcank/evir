@@ -42,6 +42,7 @@
           <button type="button" data-goal="form" aria-pressed="false" data-i18n="goalForm">Başvuru formu</button>
           <button type="button" data-goal="instagram" aria-pressed="false" data-i18n="goalInstagram">Instagram</button>
           <button type="button" data-goal="website" aria-pressed="false" data-i18n="goalWebsite">Web sitesi</button>
+          <button type="button" data-goal="print" aria-pressed="false" data-i18n="goalPrint">Baskı</button>
         </div>
         <div class="privacy">
           <i data-icon="shield-check"></i>
@@ -69,6 +70,7 @@
             <label><input type="radio" name="goal" value="form" /><i data-icon="clipboard-list"></i><span><strong data-i18n="goalForm">Başvuru formu</strong><span data-i18n="goalFormHint">Verilen KB sınırının altına iner</span></span><i class="tick" data-icon="check"></i></label>
             <label><input type="radio" name="goal" value="instagram" /><i data-icon="grid"></i><span><strong data-i18n="goalInstagram">Instagram</strong><span data-i18n="goalInstagramHint">Akışın genişliğine iner</span></span><i class="tick" data-icon="check"></i></label>
             <label><input type="radio" name="goal" value="website" /><i data-icon="globe"></i><span><strong data-i18n="goalWebsite">Web sitesi</strong><span data-i18n="goalWebsiteHint">Sayfa daha hızlı açılır</span></span><i class="tick" data-icon="check"></i></label>
+            <label><input type="radio" name="goal" value="print" /><i data-icon="printer"></i><span><strong data-i18n="goalPrint">Baskı</strong><span data-i18n="goalPrintHint">Çözünürlüğü düşmez</span></span><i class="tick" data-icon="check"></i></label>
           </div>
           <div id="kb-panel" hidden>
             <label for="kb" data-i18n="kbLabel">En fazla kaç KB olsun?</label>
@@ -88,6 +90,15 @@
               <button type="button" data-web="webp">WebP</button>
               <button type="button" data-web="jpg">JPG</button>
             </div>
+          </div>
+          <div id="print-panel" hidden>
+            <strong id="paper-title" data-i18n="paperTitle">Baskı boyutu</strong>
+            <div class="chips" role="group" aria-labelledby="paper-title">
+              <button type="button" data-paper="10x15">10 × 15</button>
+              <button type="button" data-paper="13x18">13 × 18</button>
+              <button type="button" data-paper="a4">A4</button>
+            </div>
+            <p id="print-text" role="status"></p>
           </div>
           <div id="feed-panel" hidden>
             <strong id="feed-title"></strong>

@@ -8,6 +8,7 @@ import { isPrintJpeg } from './metadata/jpeg';
 import {
   addDetails, carriedSize, cleanedFormat, cleanFile, detailsToCarry, readMetadata, type Keep,
 } from './metadata/metadata';
+import type { Paper } from './print';
 import type { Result, Source, Space } from './report';
 
 export interface Order {
@@ -18,6 +19,8 @@ export interface Order {
   keep: Keep;
   /** Set for the Instagram feed, which only shows certain shapes; `space` fills up the rest. */
   feed: { space: Space | null } | null;
+  /** Set when the photo is going to be printed. */
+  paper: Paper | null;
 }
 
 const MIME: Record<OutputFormat, string> = { jpg: 'image/jpeg', png: 'image/png', webp: 'image/webp', avif: 'image/avif' };
@@ -38,15 +41,15 @@ function reuse(bytes: Bytes, source: Source, { format, limits, keep }: Order): B
   return smaller.length <= maxBytes ? smaller : null;
 }
 
-const finish = (bytes: Bytes, format: OutputFormat, rest: Pick<Result, 'size' | 'recompressed' | 'flattened' | 'keptAll' | 'cropped' | 'framed'>): Result => ({
+const finish = (bytes: Bytes, format: OutputFormat, rest: Pick<Result, 'size' | 'recompressed' | 'flattened' | 'keptAll' | 'cropped' | 'framed' | 'paper'>): Result => ({
   ...rest, format, blob: new Blob([bytes], { type: MIME[format] }), metadata: readMetadata(bytes, READ_AS[format]),
 });
 
 export async function prepare(file: Blob, source: Source, order: Order, signal: AbortSignal): Promise<Result> {
-  const { mode, format, limits, keep, feed } = order;
+  const { mode, format, limits, keep, feed, paper } = order;
   const crop = feed && feedCrop(source.size);
   const space = crop && feed.space;
-  const shape: Pick<Result, 'cropped' | 'framed'> = { cropped: space ? null : crop };
+  const shape: Pick<Result, 'cropped' | 'framed' | 'paper'> = { cropped: space ? null : crop, paper };
   const untouched = { size: source.size, recompressed: false, flattened: false, keptAll: keep.all, ...shape };
 
   if (mode === 'clean') {

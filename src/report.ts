@@ -2,6 +2,7 @@ import { TYPE_LABELS, type InputType, type OutputFormat } from './convert/types'
 import type { Lang, MessageKey } from './i18n';
 import { cameraName, formatDate, formatPlace } from './metadata/describe';
 import type { Metadata } from './metadata/exif';
+import { PAPER_LABELS, printDpi, printSharpness, type Paper } from './print';
 
 export type Space = 'white' | 'black';
 
@@ -19,6 +20,8 @@ export interface Result {
   cropped?: 'ends' | 'sides' | null;
   /** Where the photo is when space was added around it. */
   framed?: { x: number; y: number; width: number; height: number; space: Space };
+  /** What it will be printed on. */
+  paper?: Paper | null;
   /** Read back from the new file, so the report never relies on what was meant to happen. */
   metadata: Metadata | null;
 }
@@ -78,10 +81,19 @@ function metadataChanges({ type, metadata: before }: Source, { metadata: after, 
   return changes;
 }
 
+const PRINTS = { sharp: 'repPrintSharp', soft: 'repPrintSoft', blurry: 'repPrintBlurry' } as const;
+
 /** Everything that is different in the new file, and the important things that are not. */
 export function listChanges(source: Source, result: Result, lang: Lang): Change[] {
   const changes: Change[] = [];
-  const { framed } = result;
+  const { framed, paper } = result;
+  if (paper) {
+    const sharpness = printSharpness(result.size, paper);
+    changes.push({
+      icon: 'printer', key: PRINTS[sharpness], detail: 'repPrintDetail', warn: sharpness !== 'sharp',
+      values: { paper: PAPER_LABELS[paper], dpi: String(printDpi(result.size, paper)) },
+    });
+  }
   const photoSize: [number, number] = framed ? [framed.width, framed.height] : result.size;
   const [from, to] = [TYPE_LABELS[source.type], TYPE_LABELS[result.format]];
   if (from !== to) changes.push({ icon: 'image', key: 'repFormat', values: { from, to } });

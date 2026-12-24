@@ -1,6 +1,6 @@
 import type { Limits } from './convert/fit';
 
-export const GOALS = ['whatsapp', 'email', 'form', 'instagram', 'website'] as const;
+export const GOALS = ['whatsapp', 'email', 'form', 'instagram', 'website', 'print'] as const;
 export type Goal = (typeof GOALS)[number];
 
 const MB = 1_000_000;
@@ -36,6 +36,7 @@ export function parseFormKb(text: string): number | null {
 /** 1 KB counts as 1000 bytes, so the file also fits where a form counts 1024. */
 export function goalLimits(goal: Goal, photos: number, formKb: number): Limits {
   if (goal === 'whatsapp') return { maxSide: WHATSAPP_SIDE };
+  if (goal === 'print') return {}; // Every pixel helps on paper.
   if (goal === 'website') return { maxSide: WEBSITE_SIDE };
   if (goal === 'instagram') return { maxWidth: INSTAGRAM_WIDTH };
   if (goal === 'form') return { maxBytes: formKb * 1000 };

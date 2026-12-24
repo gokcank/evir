@@ -1,10 +1,12 @@
 import type { Limits } from './convert/fit';
 import { TYPE_LABELS, type OutputFormat } from './convert/types';
 import { formatSize } from './format';
+import { feedCrop } from './frame';
 import type { Keep } from './metadata/metadata';
 import type { Order } from './prepare';
 import { goalLimits, MAX_FORM_KB, MIN_FORM_KB, parseFormKb, type Goal } from './goals';
 import type { Lang, MessageKey } from './i18n';
+import { PAPER_LABELS, printSharpness, type Paper, type Sharpness } from './print';
 import type { Space } from './report';
 
 type Translate = (key: MessageKey, values?: Record<string, string | number>) => string;
@@ -16,6 +18,11 @@ export interface Inside {
   location: boolean;
 }
 
+type Size = [width: number, height: number];
+
+const PRINT_COUNTS: Record<Sharpness, MessageKey> = { sharp: 'printSharpCount', soft: 'printSoftCount', blurry: 'printBlurryCount' };
+const PRINT_ONE: Record<Sharpness, MessageKey> = { sharp: 'repPrintSharp', soft: 'repPrintSoft', blurry: 'repPrintBlurry' };
+
 export interface Target {
   /** The place the photos are for, or null when none was chosen. */
   goal: () => Goal | null;
@@ -24,10 +31,11 @@ export interface Target {
   keep: () => Keep;
   limits: (photos: number) => Limits;
   feed: () => Order['feed'];
+  paper: () => Paper | null;
   /** False while the KB box holds something that cannot be used. */
   valid: () => boolean;
-  /** `pending` tells whether there is still something to convert, `misfits` how many photos the feed would crop. */
-  render: (locked: boolean, photos: number, pending: boolean, inside: Inside, misfits: number) => void;
+  /** `pending` tells whether there is still something to convert, `sizes` holds those of the photos that opened. */
+  render: (locked: boolean, photos: number, pending: boolean, inside: Inside, sizes: Size[]) => void;
 }
 
 /** The part of the screen that asks where the photos are going, or which format they should have. */
@@ -46,6 +54,8 @@ export function initTarget(t: Translate, getLang: () => Lang, onChange: () => vo
   const spaceColors = [...document.querySelectorAll<HTMLButtonElement>('[data-space]')];
   const webPanel = byId('web-panel');
   const webFormats = [...document.querySelectorAll<HTMLButtonElement>('[data-web]')];
+  const printPanel = byId('print-panel');
+  const papers = [...document.querySelectorAll<HTMLButtonElement>('[data-paper]')];
   const strip = byId<HTMLInputElement>('strip');
   const keepDate = byId<HTMLInputElement>('keep-date');
   const keepCamera = byId<HTMLInputElement>('keep-camera');
@@ -57,6 +67,7 @@ export function initTarget(t: Translate, getLang: () => Lang, onChange: () => vo
   let goal: Goal = 'whatsapp';
   let format: OutputFormat = 'jpg';
   let webFormat: 'webp' | 'jpg' = 'webp';
+  let paper: Paper = '10x15';
   let space: Space = 'white';
   /** Set once a goal was picked on the first screen, so the button shows it. */
   let preselected = false;
@@ -70,6 +81,7 @@ export function initTarget(t: Translate, getLang: () => Lang, onChange: () => vo
   function planText(photos: number): string {
     if (mode() === 'clean') return t('planClean');
     if (byFormat || !valid()) return '';
+    if (goal === 'print') return t('planPrint');
     const { maxSide, maxWidth, maxBytes } = limits(photos);
     if (maxWidth) return t('planWidth', { n: maxWidth });
     if (maxSide) return t('planSide', { type: TYPE_LABELS[saveAs()], n: maxSide });
@@ -80,13 +92,21 @@ export function initTarget(t: Translate, getLang: () => Lang, onChange: () => vo
     return t(photos > 1 ? 'planEach' : 'planOne', { size });
   }
 
+  function printText(sizes: Size[]): string {
+    const all = sizes.map((size) => printSharpness(size, paper));
+    if (all.length === 1) return `${t(PRINT_ONE[all[0]!], { paper: PAPER_LABELS[paper] })}.`;
+    return (['sharp', 'soft', 'blurry'] as const).map((level) => [level, all.filter((one) => one === level).length] as const)
+      .filter(([, n]) => n > 0).map(([level, n]) => t(PRINT_COUNTS[level], { n })).join(' · ');
+  }
+
   function metadataText({ list }: Inside): string {
     if (!strip.checked) return list ? t('metaStays', { list }) : t('metaFoundNone');
     if (keepDate.checked) return t(keepCamera.checked ? 'metaKeepBoth' : 'metaKeepDate');
     return t(keepCamera.checked ? 'metaKeepCamera' : 'metaKeepNone');
   }
 
-  function render(locked: boolean, photos: number, pending: boolean, inside: Inside, misfits: number): void {
+  function render(locked: boolean, photos: number, pending: boolean, inside: Inside, sizes: Size[]): void {
+    const misfits = sizes.filter(feedCrop).length;
     goals.hidden = byFormat;
     formats.hidden = !byFormat;
     const cleaning = mode() === 'clean';
@@ -108,6 +128,11 @@ export function initTarget(t: Translate, getLang: () => Lang, onChange: () => vo
     feedPanel.hidden = goal !== 'instagram' || cleaning || misfits === 0;
     webPanel.hidden = goal !== 'website' || cleaning;
     for (const button of webFormats) button.setAttribute('aria-pressed', String(button.dataset.web === webFormat));
+    printPanel.hidden = goal !== 'print' || cleaning;
+    for (const button of papers) button.setAttribute('aria-pressed', String(button.dataset.paper === paper));
+    const print = byId('print-text');
+    if (print.textContent !== printText(sizes)) print.textContent = printText(sizes);
+    print.classList.toggle('warn', sizes.some((size) => printSharpness(size, paper) !== 'sharp'));
     byId('feed-title').textContent = t('feedMisfits', { n: misfits });
     const feedText = t(addSpace.checked ? 'feedSpaced' : 'feedCropped');
     if (byId('feed-text').textContent !== feedText) byId('feed-text').textContent = feedText;
@@ -136,8 +161,14 @@ export function initTarget(t: Translate, getLang: () => Lang, onChange: () => vo
     goal = value as Goal;
     onChange();
     // On a phone a panel would otherwise open behind the button at the bottom.
-    for (const panel of [kbPanel, feedPanel, webPanel]) if (!panel.hidden) panel.scrollIntoView({ block: 'center' });
+    for (const panel of [kbPanel, feedPanel, webPanel, printPanel]) if (!panel.hidden) panel.scrollIntoView({ block: 'center' });
   });
+  for (const button of papers) {
+    button.addEventListener('click', () => {
+      paper = button.dataset.paper as Paper;
+      onChange();
+    });
+  }
   for (const button of webFormats) {
     button.addEventListener('click', () => {
       webFormat = button.dataset.web as typeof webFormat;
@@ -175,6 +206,7 @@ export function initTarget(t: Translate, getLang: () => Lang, onChange: () => vo
     keep: () => ({ all: !strip.checked, date: keepDate.checked, camera: keepCamera.checked }),
     limits,
     feed: () => (mode() === 'fit' && goal === 'instagram' ? { space: addSpace.checked ? space : null } : null),
+    paper: () => (mode() === 'fit' && goal === 'print' ? paper : null),
     valid,
     render,
   };

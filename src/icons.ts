@@ -18,6 +18,7 @@ import mapPinOff from 'lucide-static/icons/map-pin-off.svg?raw';
 import messageCircle from 'lucide-static/icons/message-circle.svg?raw';
 import moon from 'lucide-static/icons/moon.svg?raw';
 import palette from 'lucide-static/icons/palette.svg?raw';
+import printer from 'lucide-static/icons/printer.svg?raw';
 import scaling from 'lucide-static/icons/scaling.svg?raw';
 import share2 from 'lucide-static/icons/share-2.svg?raw';
 import shieldCheck from 'lucide-static/icons/shield-check.svg?raw';
@@ -28,7 +29,7 @@ import x from 'lucide-static/icons/x.svg?raw';
 const icons: Record<string, string> = {
   calendar, camera, check, 'chevron-down': chevronDown, 'chevrons-left-right': chevronsLeftRight,
   'clipboard-list': clipboardList, contrast, crop, download, frame, globe, grid, image, 'image-plus': imagePlus, info, mail,
-  'map-pin-off': mapPinOff, 'message-circle': messageCircle, moon, palette, scaling, 'share-2': share2,
+  'map-pin-off': mapPinOff, 'message-circle': messageCircle, moon, palette, printer, scaling, 'share-2': share2,
   'shield-check': shieldCheck, sun, 'triangle-alert': triangleAlert, x,
 };
 
