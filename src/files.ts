@@ -30,11 +30,11 @@ interface Item {
 
 const ERRORS: Record<ErrorCode, MessageKey> = {
   unknown: 'errUnknown', damaged: 'errDamaged', tooLarge: 'errTooLarge', cannotFit: 'errCannotFit',
-  cannotClean: 'errCannotClean', engine: 'errEngine',
+  engine: 'errEngine',
 };
 
 /** These depend on what was asked for, so another choice may work. */
-const dependsOnTarget = (error?: ErrorCode) => error === 'cannotFit' || error === 'cannotClean';
+const dependsOnTarget = (error?: ErrorCode) => error === 'cannotFit';
 
 /** Text in a photographed document is hard to read below this. */
 const SMALL_SIDE = 800;
@@ -134,7 +134,7 @@ export function initFiles(getLang: () => Lang): { render: () => void; add: (file
     const cut = paper && item.size && paperCrop(item.size, paper);
     const notes = [
       extension && t('noteRenamed', { ext: extension, type: TYPE_LABELS[type!] }),
-      item.animated && target.mode() !== 'clean' && t('noteAnimated'),
+      item.animated && t('noteAnimated'),
       print && print !== 'sharp' && `${t(print === 'soft' ? 'repPrintSoft' : 'repPrintBlurry', { paper: PAPER_LABELS[paper] })}.`,
       cut && t(cut === 'ends' ? 'notePaperEnds' : 'notePaperSides'),
       crop && t(crop === 'ends' ? 'noteCropEnds' : 'noteCropSides'),
@@ -171,7 +171,6 @@ export function initFiles(getLang: () => Lang): { render: () => void; add: (file
   }
 
   function convertLabel(ready: number): string {
-    if (target.mode() === 'clean') return t('metaRemove');
     switch (target.goal()) {
       case 'whatsapp': return t('prepareWhatsapp');
       case 'email': return t('prepareEmail');

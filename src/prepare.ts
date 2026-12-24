@@ -6,17 +6,18 @@ import { INSTAGRAM_WIDTH } from './goals';
 import type { Bytes } from './metadata/bytes';
 import { isPrintJpeg } from './metadata/jpeg';
 import {
-  addDetails, carriedSize, cleanedFormat, cleanFile, detailsToCarry, readMetadata, type Keep,
+  addDetails, carriedSize, cleanFile, detailsToCarry, readMetadata,
 } from './metadata/metadata';
 import type { Paper } from './print';
 import type { Result, Source, Space } from './report';
 
 export interface Order {
-  /** `clean` only removes metadata, `fit` keeps within the limits, `format` only changes the format. */
-  mode: 'clean' | 'fit' | 'format';
+  /** `fit` keeps within the limits, `format` only changes the format. */
+  mode: 'fit' | 'format';
   format: OutputFormat;
   limits: Limits;
-  keep: Keep;
+  /** Whether location, date and all other details go along into the new file. */
+  keep: boolean;
   /** Set for the Instagram feed, which only shows certain shapes; `space` fills up the rest. */
   feed: { space: Space | null } | null;
   /** Set when the photo is going to be printed. */
@@ -33,11 +34,11 @@ function reuse(bytes: Bytes, source: Source, { format, limits, keep }: Order): B
   if (!source.metadata || source.metadata.orientation !== 1 || Math.max(...source.size) > maxSide) return null;
   if (source.size[0] > maxWidth) return null;
   if (source.type === 'jpeg' && isPrintJpeg(bytes)) return null;
-  if (keep.all && bytes.length <= maxBytes) return bytes;
+  if (keep && bytes.length <= maxBytes) return bytes;
   // Without a hidden video or preview it may still fit.
-  const smaller = keep.all
-    ? addDetails(bytes, format, detailsToCarry(bytes, source.type, source.metadata, keep, source.size, maxBytes)[0]!)
-    : cleanFile(bytes, source.type, source.metadata, keep);
+  const smaller = keep
+    ? addDetails(bytes, format, detailsToCarry(bytes, source.type, source.metadata, source.size, maxBytes)[0]!)
+    : cleanFile(bytes, source.type, source.metadata);
   return smaller.length <= maxBytes ? smaller : null;
 }
 
@@ -50,17 +51,7 @@ export async function prepare(file: Blob, source: Source, order: Order, signal: 
   const crop = feed && feedCrop(source.size);
   const space = crop && feed.space;
   const shape: Pick<Result, 'cropped' | 'framed' | 'paper'> = { cropped: space ? null : crop, paper };
-  const untouched = { size: source.size, recompressed: false, flattened: false, keptAll: keep.all, ...shape };
-
-  if (mode === 'clean') {
-    const own = cleanedFormat(source.type);
-    if (!own || !source.metadata) throw new ConvertError('cannotClean');
-    try {
-      return finish(cleanFile(new Uint8Array(await file.arrayBuffer()), source.type, source.metadata, keep), own, untouched);
-    } catch (cause) {
-      throw new ConvertError('cannotClean', { cause });
-    }
-  }
+  const untouched = { size: source.size, recompressed: false, flattened: false, keptAll: keep, ...shape };
 
   const fine = format === 'jpg' ? source.type === 'jpeg' && !space
     : mode === 'fit' && source.type === READ_AS[format] && !source.animated;
@@ -81,10 +72,10 @@ export async function prepare(file: Blob, source: Source, order: Order, signal: 
     }
     const original = new Uint8Array(await file.arrayBuffer());
     const choices = (size: [number, number]) =>
-      detailsToCarry(original, source.type, source.metadata, keep, size, limits.maxBytes);
+      (keep ? detailsToCarry(original, source.type, source.metadata, size, limits.maxBytes) : [{ exif: null, xmp: null }]);
     const pack = async (blob: Blob, size: [number, number], choice: number) => finish(
       addDetails(new Uint8Array(await blob.arrayBuffer()), format, choices(size)[choice]!), format,
-      { size, recompressed: true, flattened, keptAll: keep.all, ...shape },
+      { size, recompressed: true, flattened, keptAll: keep, ...shape },
     );
     if (mode === 'format' || format !== 'jpg') {
       const small = shrinkTo(picture, limits);

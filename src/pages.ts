@@ -28,7 +28,7 @@ export function initPages(onChange: () => void): { open: (page: Page) => void } 
 
   function open(page: Page): void {
     if (page === currentPage()) return;
-    history.pushState({ inside: true }, '', BASE + PAGES[page]);
+    history.pushState({ from: currentPage() }, '', BASE + PAGES[page]);
     show(page);
     onChange();
   }
@@ -44,7 +44,8 @@ export function initPages(onChange: () => void): { open: (page: Page) => void } 
       event.preventDefault();
       const page = link.dataset.pageLink as Page;
       // Going back keeps the phone's own back button from returning to the tool that was just left.
-      if (page === 'home' && (history.state as { inside?: boolean } | null)?.inside) history.back();
+      // After moving from one tool to the other, one step back would not be home.
+      if (page === 'home' && (history.state as { from?: Page } | null)?.from === 'home') history.back();
       else open(page);
     });
   }

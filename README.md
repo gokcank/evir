@@ -17,8 +17,7 @@ leave your device.
   says whether the photo will be sharp at 10×15 cm, 13×18 cm or A4
 - Several photos at once: download them one by one or together as a ZIP, or share them all with another app
 - A plain report of what changed, with a before/after comparison
-- Shows the location, date and camera details hidden in a photo. They stay unless you choose to remove them, and the
-  date and camera model can be kept on their own
+- Shows the location, date and camera details hidden in a photo. They stay unless you choose to remove them all
 
 ### Clean Metadata
 

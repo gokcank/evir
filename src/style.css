@@ -168,7 +168,6 @@ fieldset label:has(:focus-visible) { outline: 3px solid var(--primary); outline-
 #print-panel .chips { grid-template-columns: repeat(3, 1fr); margin-block: 0.4rem 0.6rem; }
 #print-text.warn { color: var(--warn); }
 .link { align-self: flex-start; min-height: 3rem; font-weight: 600; text-decoration: underline; text-underline-offset: 0.25em; }
-.target.off :is(#goals, #formats, #toggle-target) { opacity: 0.4; }
 #metadata { margin-top: 0.4rem; padding: 0.4rem 0.9rem 0.9rem; background: var(--surface); border: 1px solid var(--line); border-radius: 0.6rem; }
 .switch { display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; min-height: 3rem; font: 600 1.15rem/1.3 var(--display); cursor: pointer; }
 .switch input { appearance: none; -webkit-appearance: none; flex: none; position: relative; width: 3.25rem; height: 1.9rem; margin: 0; border: 2px solid var(--muted); border-radius: 1rem; background: var(--bg); cursor: pointer; }
@@ -177,7 +176,8 @@ fieldset label:has(:focus-visible) { outline: 3px solid var(--primary); outline-
 .switch input:checked::before { left: auto; right: 0.25rem; background: var(--on-primary); }
 #meta-summary { color: var(--muted); font-size: 0.925rem; }
 #meta-summary.warn { color: var(--warn); font-weight: 600; }
-#strip-options { margin-top: 0.4rem; }
+#whatsapp-place { margin-top: 0.4rem; color: var(--muted); font-size: 0.925rem; }
+#metadata .link { color: inherit; display: inline-flex; align-items: center; margin-top: 0.2rem; }
 #place-stays { display: flex; align-items: center; gap: 0.5rem; margin-bottom: 0.6rem; color: var(--warn); font-weight: 600; }
 #place-stays svg { width: 1.2rem; height: 1.2rem; }
 .check { display: flex; align-items: center; gap: 0.75rem; min-height: 3rem; padding-block: 0.4rem; font-weight: 600; cursor: pointer; }

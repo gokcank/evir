@@ -32,21 +32,8 @@ export function readMetadata(bytes: Uint8Array, type: InputType): Metadata | nul
   }
 }
 
-export interface Keep {
-  /** Everything stays, as far as the new file can hold it; the other two only matter when this is off. */
-  all: boolean;
-  date: boolean;
-  camera: boolean;
-}
-
-function keptDetails(found: Metadata | null, keep: Keep): Kept {
-  const { location } = found ?? {};
-  return {
-    ...(keep.all && location !== 'named' && { location }),
-    ...((keep.all || keep.date) && { date: found?.date, dateOffset: found?.dateOffset }),
-    ...((keep.all || keep.camera) && { make: found?.make, model: found?.model }),
-  };
-}
+const mainDetails = ({ location, date, dateOffset, make, model }: Metadata): Kept => (
+  { date, dateOffset, make, model, ...(location !== 'named' && { location }) });
 
 const REWRITERS: Partial<Record<InputType, [
   OutputFormat, (bytes: Uint8Array, exif: Uint8Array | null, xmp?: Uint8Array | null) => Bytes,
@@ -56,10 +43,10 @@ const REWRITERS: Partial<Record<InputType, [
 
 export const cleanedFormat = (type: InputType): OutputFormat | null => REWRITERS[type]?.[0] ?? null;
 
-/** Removes everything but the kept details; the picture data is copied byte for byte. */
-export function cleanFile(bytes: Uint8Array, type: InputType, found: Metadata | null, keep: Keep): Bytes {
+/** Removes all details; the picture data is copied byte for byte. */
+export function cleanFile(bytes: Uint8Array, type: InputType, found: Metadata | null): Bytes {
   // Without its turning mark a photo taken upright would lie on its side.
-  return REWRITERS[type]![1](bytes, buildExif({ ...keptDetails(found, keep), orientation: found?.orientation }));
+  return REWRITERS[type]![1](bytes, buildExif({ orientation: found?.orientation }));
 }
 
 export const CATEGORIES = ['location', 'date', 'camera', 'other'] as const;
@@ -117,11 +104,12 @@ const MAX_SHARE = 0.1;
  * because a photo that misses its limit is of no use.
  */
 export function detailsToCarry(
-  bytes: Uint8Array, type: InputType, found: Metadata | null, keep: Keep, size: [number, number], maxBytes = Infinity,
+  bytes: Uint8Array, type: InputType, found: Metadata | null, size: [number, number], maxBytes = Infinity,
 ): Carried[] {
-  const basic: Carried = { exif: buildExif(keptDetails(found, keep)), xmp: null };
-  if (!keep.all || !found) return [basic];
-  const last = [basic, { exif: null, xmp: null }];
+  const nothing: Carried = { exif: null, xmp: null };
+  if (!found) return [nothing];
+  const basic: Carried = { exif: buildExif(mainDetails(found)), xmp: null };
+  const last = [basic, nothing];
   try {
     const raw = READERS[type]!(bytes);
     const exif = raw.exif ? adaptExif(raw.exif, size) : null;

@@ -2,7 +2,6 @@ import type { Limits } from './convert/fit';
 import { TYPE_LABELS, type OutputFormat } from './convert/types';
 import { formatSize } from './format';
 import { feedCrop } from './frame';
-import type { Keep } from './metadata/metadata';
 import type { Order } from './prepare';
 import { goalLimits, MAX_FORM_KB, MIN_FORM_KB, parseFormKb, type Goal } from './goals';
 import type { Lang, MessageKey } from './i18n';
@@ -28,7 +27,7 @@ export interface Target {
   goal: () => Goal | null;
   mode: () => Order['mode'];
   format: () => OutputFormat;
-  keep: () => Keep;
+  keep: () => boolean;
   limits: (photos: number) => Limits;
   feed: () => Order['feed'];
   paper: () => Paper | null;
@@ -48,7 +47,6 @@ export function initTarget(t: Translate, getLang: () => Lang, onChange: () => vo
   const kbInput = byId<HTMLInputElement>('kb');
   const kbError = byId('kb-error');
   const plan = byId('plan');
-  const section = byId('target');
   const feedPanel = byId('feed-panel');
   const addSpace = byId<HTMLInputElement>('add-space');
   const spaceColors = [...document.querySelectorAll<HTMLButtonElement>('[data-space]')];
@@ -57,9 +55,6 @@ export function initTarget(t: Translate, getLang: () => Lang, onChange: () => vo
   const printPanel = byId('print-panel');
   const papers = [...document.querySelectorAll<HTMLButtonElement>('[data-paper]')];
   const strip = byId<HTMLInputElement>('strip');
-  const keepDate = byId<HTMLInputElement>('keep-date');
-  const keepCamera = byId<HTMLInputElement>('keep-camera');
-  const cleanOnly = byId<HTMLInputElement>('clean-only');
   const shortcuts = [...document.querySelectorAll<HTMLButtonElement>('[data-goal]')];
   const chips = [...kbPanel.querySelectorAll<HTMLButtonElement>('[data-kb]')];
 
@@ -73,13 +68,12 @@ export function initTarget(t: Translate, getLang: () => Lang, onChange: () => vo
   let preselected = false;
 
   const kb = () => parseFormKb(kbInput.value);
-  const mode = () => (strip.checked && cleanOnly.checked ? 'clean' : byFormat ? 'format' : 'fit');
+  const mode = () => (byFormat ? 'format' : 'fit');
   const saveAs = (): OutputFormat => (byFormat ? format : goal === 'website' ? webFormat : 'jpg');
   const valid = () => mode() !== 'fit' || goal !== 'form' || kb() !== null;
   const limits = (photos: number): Limits => (mode() !== 'fit' ? {} : goalLimits(goal, photos, kb() ?? MAX_FORM_KB));
 
   function planText(photos: number): string {
-    if (mode() === 'clean') return t('planClean');
     if (byFormat || !valid()) return '';
     if (goal === 'print') return t('planPrint');
     const { maxSide, maxWidth, maxBytes } = limits(photos);
@@ -100,35 +94,31 @@ export function initTarget(t: Translate, getLang: () => Lang, onChange: () => vo
   }
 
   function metadataText({ list }: Inside): string {
-    if (!strip.checked) return list ? t('metaStays', { list }) : t('metaFoundNone');
-    if (keepDate.checked) return t(keepCamera.checked ? 'metaKeepBoth' : 'metaKeepDate');
-    return t(keepCamera.checked ? 'metaKeepCamera' : 'metaKeepNone');
+    if (strip.checked) return t('metaAllGoes');
+    return list ? t('metaStays', { list }) : t('metaFoundNone');
   }
 
   function render(locked: boolean, photos: number, pending: boolean, inside: Inside, sizes: Size[]): void {
     const misfits = sizes.filter(feedCrop).length;
     goals.hidden = byFormat;
     formats.hidden = !byFormat;
-    const cleaning = mode() === 'clean';
-    goals.disabled = formats.disabled = toggle.disabled = locked || cleaning;
-    strip.disabled = keepDate.disabled = keepCamera.disabled = cleanOnly.disabled = locked;
-    byId('strip-options').hidden = !strip.checked;
-    section.classList.toggle('off', cleaning);
+    goals.disabled = formats.disabled = toggle.disabled = strip.disabled = locked;
     const summary = byId('meta-summary');
     const stays = inside.location && !strip.checked;
     if (summary.textContent !== metadataText(inside)) summary.textContent = metadataText(inside);
     summary.classList.toggle('warn', stays);
+    byId('whatsapp-place').hidden = !stays || mode() !== 'fit' || goal !== 'whatsapp';
     byId('place-stays').hidden = !stays || !pending;
     toggle.textContent = t(byFormat ? 'chooseGoal' : 'chooseFormat');
     for (const input of goals.querySelectorAll<HTMLInputElement>('[name="goal"]')) input.checked = input.value === goal;
     for (const button of shortcuts) {
       button.setAttribute('aria-pressed', String(preselected && button.dataset.goal === goal));
     }
-    kbPanel.hidden = goal !== 'form' || cleaning;
-    feedPanel.hidden = goal !== 'instagram' || cleaning || misfits === 0;
-    webPanel.hidden = goal !== 'website' || cleaning;
+    kbPanel.hidden = goal !== 'form';
+    feedPanel.hidden = goal !== 'instagram' || misfits === 0;
+    webPanel.hidden = goal !== 'website';
     for (const button of webFormats) button.setAttribute('aria-pressed', String(button.dataset.web === webFormat));
-    printPanel.hidden = goal !== 'print' || cleaning;
+    printPanel.hidden = goal !== 'print';
     for (const button of papers) button.setAttribute('aria-pressed', String(button.dataset.paper === paper));
     const print = byId('print-text');
     if (print.textContent !== printText(sizes)) print.textContent = printText(sizes);
@@ -146,7 +136,7 @@ export function initTarget(t: Translate, getLang: () => Lang, onChange: () => vo
     plan.hidden = plan.textContent === '';
   }
 
-  for (const box of [addSpace, strip, keepDate, keepCamera, cleanOnly]) box.addEventListener('change', onChange);
+  for (const box of [addSpace, strip]) box.addEventListener('change', onChange);
   for (const button of shortcuts) {
     button.addEventListener('click', () => {
       goal = button.dataset.goal as Goal;
@@ -203,7 +193,7 @@ export function initTarget(t: Translate, getLang: () => Lang, onChange: () => vo
     goal: () => (mode() === 'fit' ? goal : null),
     mode,
     format: saveAs,
-    keep: () => ({ all: !strip.checked, date: keepDate.checked, camera: keepCamera.checked }),
+    keep: () => !strip.checked,
     limits,
     feed: () => (mode() === 'fit' && goal === 'instagram' ? { space: addSpace.checked ? space : null } : null),
     paper: () => (mode() === 'fit' && goal === 'print' ? paper : null),

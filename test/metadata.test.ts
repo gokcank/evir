@@ -17,9 +17,6 @@ const files: Partial<Record<InputType, Uint8Array<ArrayBuffer>>> = {
   jpeg: load(photoJpg), png: load(photoPng), webp: load(photoWebp), heic: load(photoHeic), avif: load(photoAvif),
 };
 const contains = (bytes: Uint8Array, text: string) => new TextDecoder('latin1').decode(bytes).includes(text);
-const NOTHING = { all: false, date: false, camera: false };
-const DATE_AND_CAMERA = { all: false, date: true, camera: true };
-const EVERYTHING = { all: true, date: false, camera: false };
 
 describe('reading', () => {
   it.each(Object.keys(files) as InputType[])('finds location, date and camera in %s', (type) => {
@@ -49,23 +46,13 @@ describe('reading', () => {
 describe('cleaning without touching the picture', () => {
   it.each(['jpeg', 'png', 'webp'] as const)('leaves nothing behind in %s', (type) => {
     const found = readMetadata(files[type]!, type);
-    const cleaned = cleanFile(files[type]!, type, found, NOTHING);
+    const cleaned = cleanFile(files[type]!, type, found);
     expect(readMetadata(cleaned, type)).toEqual({ orientation: type === 'jpeg' ? 6 : 1, settings: false, other: false });
     for (const secret of ['Apple', 'iPhone', 'SERI12345', '2026:03', 'Gizli', 'Istanbul', 'yorum', 'GIZLIVIDEO']) {
       expect(contains(cleaned, secret), secret).toBe(false);
     }
     // Cleaning again changes nothing.
-    expect(cleanFile(cleaned, type, readMetadata(cleaned, type), NOTHING)).toEqual(cleaned);
-  });
-
-  it.each(['jpeg', 'png', 'webp'] as const)('keeps only what was asked for in %s', (type) => {
-    const found = readMetadata(files[type]!, type);
-    const orientation = type === 'jpeg' ? 6 : 1;
-    const date = { date: '2026:03:12 14:05:09', dateOffset: '+03:00' };
-    const camera = { make: 'Apple', model: 'iPhone 15' };
-    expect(readMetadata(cleanFile(files[type]!, type, found, DATE_AND_CAMERA), type)).toEqual({ ...date, ...camera, orientation, settings: false, other: false });
-    expect(readMetadata(cleanFile(files[type]!, type, found, { all: false, date: true, camera: false }), type)).toEqual({ ...date, orientation, settings: false, other: false });
-    expect(readMetadata(cleanFile(files[type]!, type, found, { all: false, date: false, camera: true }), type)).toEqual({ ...camera, orientation, settings: false, other: false });
+    expect(cleanFile(cleaned, type, readMetadata(cleaned, type))).toEqual(cleaned);
   });
 });
 
@@ -137,7 +124,7 @@ describe('removing only the chosen parts', () => {
 
   for (const little of [true, false]) {
     it.each(Object.keys(pictures) as (keyof typeof pictures)[])(`leaves no copy behind in %s (${little ? 'little' : 'big'} endian)`, (type) => {
-      const plain = cleanFile(files[type]!, type, null, NOTHING);
+      const plain = cleanFile(files[type]!, type, null);
       const file = addDetails(plain, pictures[type], { exif: cameraBlock(little), xmp });
       const before = readMetadata(file, type)!;
       expect(contents(before)).toEqual({ location: true, date: true, camera: true, other: true });
@@ -154,7 +141,7 @@ describe('removing only the chosen parts', () => {
         if (!remove.date) expect([after.date, after.dateOffset]).toEqual([before.date, before.dateOffset]);
         if (!remove.camera) expect([after.make, after.model]).toEqual(['samsung', 'SM-S921B']);
         // The picture itself is the same, byte for byte.
-        expect(cleanFile(cleaned, type, null, NOTHING)).toEqual(plain);
+        expect(cleanFile(cleaned, type, null)).toEqual(plain);
         expect(removeParts(cleaned, type, remove)).toEqual(cleaned);
       }
     });
@@ -171,7 +158,7 @@ describe('removing only the chosen parts', () => {
 
   it('gives a file without details back as it is and refuses what it cannot write', () => {
     const all = { location: true, date: true, camera: true, other: true };
-    const plain = cleanFile(files.png!, 'png', null, NOTHING);
+    const plain = cleanFile(files.png!, 'png', null);
     expect(removeParts(plain, 'png', all)).toBe(plain);
     expect(() => removeParts(files.heic!, 'heic', all)).toThrow();
     expect(() => removeParts(files.jpeg!.slice(0, 40), 'jpeg', all)).toThrow();
@@ -199,14 +186,14 @@ describe('JPG parts', () => {
 
   it('keeps the colour profile and drops hidden second pictures', () => {
     const file = withParts(part(0xe2, 'ICC_PROFILE\0\x01\x01renkler'), part(0xe2, 'MPF\0ikinci'), part(0xe1, 'baska'));
-    const cleaned = cleanFile(file, 'jpeg', readMetadata(file, 'jpeg'), NOTHING);
+    const cleaned = cleanFile(file, 'jpeg', readMetadata(file, 'jpeg'));
     expect(contains(cleaned, 'renkler')).toBe(true);
     expect(contains(cleaned, 'ikinci') || contains(cleaned, 'baska')).toBe(false);
   });
 
   it('accepts a file without an end mark', () => {
-    const cleaned = cleanFile(jpeg, 'jpeg', null, NOTHING);
-    expect(cleanFile(cleaned.slice(0, -2), 'jpeg', null, NOTHING)).toEqual(cleaned);
+    const cleaned = cleanFile(jpeg, 'jpeg', null);
+    expect(cleanFile(cleaned.slice(0, -2), 'jpeg', null)).toEqual(cleaned);
   });
 
   it('spots print files with four colour channels', () => {
@@ -223,7 +210,7 @@ describe('adding details to a new file', () => {
     const kept = { date: '2026:03:12 14:05:09', make: 'Apple', model: 'iPhone 15' };
     const plain = { jpg: 'jpeg', png: 'png', webp: 'webp' } as const;
     for (const [format, type] of Object.entries(plain) as [keyof typeof plain, 'jpeg' | 'png' | 'webp'][]) {
-      const clean = cleanFile(files[type]!, type, null, NOTHING);
+      const clean = cleanFile(files[type]!, type, null);
       expect(readMetadata(addDetails(clean, format, { exif: buildExif(kept), xmp: null }), type)).toEqual({ ...kept, orientation: 1, settings: false, other: false });
     }
     expect(readMetadata(addDetails(load(plainAvif), 'avif', { exif: buildExif(kept), xmp: null }), 'avif')).toEqual({ ...kept, orientation: 1, settings: false, other: false });
@@ -234,13 +221,13 @@ describe('adding details to a new file', () => {
 describe('carrying everything over', () => {
   const size: [number, number] = [640, 480];
   const outputs = {
-    jpg: ['jpeg', cleanFile(files.jpeg!, 'jpeg', null, NOTHING)], png: ['png', cleanFile(files.png!, 'png', null, NOTHING)],
-    webp: ['webp', cleanFile(files.webp!, 'webp', null, NOTHING)], avif: ['avif', load(plainAvif)],
+    jpg: ['jpeg', cleanFile(files.jpeg!, 'jpeg', null)], png: ['png', cleanFile(files.png!, 'png', null)],
+    webp: ['webp', cleanFile(files.webp!, 'webp', null)], avif: ['avif', load(plainAvif)],
   } as const;
 
   it.each(Object.keys(files) as InputType[])('works from %s to every format', (from) => {
     const found = readMetadata(files[from]!, from)!;
-    const carried = detailsToCarry(files[from]!, from, found, EVERYTHING, size)[0]!;
+    const carried = detailsToCarry(files[from]!, from, found, size)[0]!;
     for (const [format, [type, bytes]] of Object.entries(outputs) as [keyof typeof outputs, (typeof outputs)[keyof typeof outputs]][]) {
       const made = addDetails(bytes, format, carried);
       expect(readMetadata(made, type), format).toEqual({ ...found, orientation: 1, other: expect.any(Boolean) });
@@ -250,8 +237,8 @@ describe('carrying everything over', () => {
 
   it('keeps place, date and model when there is no room for the rest', () => {
     const found = readMetadata(files.jpeg!, 'jpeg')!;
-    const carried = detailsToCarry(files.jpeg!, 'jpeg', found, EVERYTHING, size, 1000)[0]!;
-    expect(detailsToCarry(files.jpeg!, 'jpeg', found, EVERYTHING, size, 1000).at(-1)).toEqual({ exif: null, xmp: null });
+    const carried = detailsToCarry(files.jpeg!, 'jpeg', found, size, 1000)[0]!;
+    expect(detailsToCarry(files.jpeg!, 'jpeg', found, size, 1000).at(-1)).toEqual({ exif: null, xmp: null });
     expect(carried.xmp).toBeNull();
     const { location, ...rest } = parseExif(carried.exif!);
     expect(location).toEqual({ latitude: expect.closeTo(41 + 5 / 60, 6), longitude: expect.closeTo(-29.5, 6) });
@@ -291,7 +278,7 @@ describe('carrying everything over', () => {
         const broken = bytes.slice();
         broken[at] = broken[at]! ^ 0xff;
         const found = readMetadata(broken, type);
-        expect(() => addDetails(load(plainAvif), 'avif', detailsToCarry(broken, type, found, EVERYTHING, size)[0]!)).not.toThrow();
+        expect(() => addDetails(load(plainAvif), 'avif', detailsToCarry(broken, type, found, size)[0]!)).not.toThrow();
       }
     }
   });
@@ -299,7 +286,7 @@ describe('carrying everything over', () => {
   it('corrects captions and leaves out those that point to a hidden video', () => {
     const withXmp = (xmp: string) => {
       const bytes = addDetails(outputs.jpg[1], 'jpg', { exif: null, xmp: new TextEncoder().encode(xmp) });
-      return detailsToCarry(bytes, 'jpeg', readMetadata(bytes, 'jpeg'), EVERYTHING, size)[0]!.xmp;
+      return detailsToCarry(bytes, 'jpeg', readMetadata(bytes, 'jpeg'), size)[0]!.xmp;
     };
     expect(new TextDecoder().decode(withXmp('<a tiff:Orientation="6" b="ğ"/>')!)).toBe('<a tiff:Orientation="1" b="ğ"/>');
     expect(withXmp('<a GCamera:MotionPhoto="1"/>')).toBeNull();
