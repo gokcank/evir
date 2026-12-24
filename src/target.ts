@@ -5,6 +5,7 @@ import type { Keep } from './metadata/metadata';
 import type { Order } from './prepare';
 import { goalLimits, MAX_FORM_KB, MIN_FORM_KB, parseFormKb, type Goal } from './goals';
 import type { Lang, MessageKey } from './i18n';
+import type { Space } from './report';
 
 type Translate = (key: MessageKey, values?: Record<string, string | number>) => string;
 
@@ -22,10 +23,11 @@ export interface Target {
   format: () => OutputFormat;
   keep: () => Keep;
   limits: (photos: number) => Limits;
+  feed: () => Order['feed'];
   /** False while the KB box holds something that cannot be used. */
   valid: () => boolean;
-  /** `pending` tells whether there is still something to convert. */
-  render: (locked: boolean, photos: number, pending: boolean, inside: Inside) => void;
+  /** `pending` tells whether there is still something to convert, `misfits` how many photos the feed would crop. */
+  render: (locked: boolean, photos: number, pending: boolean, inside: Inside, misfits: number) => void;
 }
 
 /** The part of the screen that asks where the photos are going, or which format they should have. */
@@ -39,6 +41,9 @@ export function initTarget(t: Translate, getLang: () => Lang, onChange: () => vo
   const kbError = byId('kb-error');
   const plan = byId('plan');
   const section = byId('target');
+  const feedPanel = byId('feed-panel');
+  const addSpace = byId<HTMLInputElement>('add-space');
+  const spaceColors = [...document.querySelectorAll<HTMLButtonElement>('[data-space]')];
   const strip = byId<HTMLInputElement>('strip');
   const keepDate = byId<HTMLInputElement>('keep-date');
   const keepCamera = byId<HTMLInputElement>('keep-camera');
@@ -49,6 +54,7 @@ export function initTarget(t: Translate, getLang: () => Lang, onChange: () => vo
   let byFormat = false;
   let goal: Goal = 'whatsapp';
   let format: OutputFormat = 'jpg';
+  let space: Space = 'white';
   /** Set once a goal was picked on the first screen, so the button shows it. */
   let preselected = false;
 
@@ -60,7 +66,8 @@ export function initTarget(t: Translate, getLang: () => Lang, onChange: () => vo
   function planText(photos: number): string {
     if (mode() === 'clean') return t('planClean');
     if (byFormat || !valid()) return '';
-    const { maxSide, maxBytes } = limits(photos);
+    const { maxSide, maxWidth, maxBytes } = limits(photos);
+    if (maxWidth) return t('planWidth', { n: maxWidth });
     if (maxSide) return t('planSide', { n: maxSide });
     const size = formatSize(maxBytes!, getLang());
     if (goal === 'email' && photos > 1) {
@@ -75,7 +82,7 @@ export function initTarget(t: Translate, getLang: () => Lang, onChange: () => vo
     return t(keepCamera.checked ? 'metaKeepCamera' : 'metaKeepNone');
   }
 
-  function render(locked: boolean, photos: number, pending: boolean, inside: Inside): void {
+  function render(locked: boolean, photos: number, pending: boolean, inside: Inside, misfits: number): void {
     goals.hidden = byFormat;
     formats.hidden = !byFormat;
     const cleaning = mode() === 'clean';
@@ -94,6 +101,12 @@ export function initTarget(t: Translate, getLang: () => Lang, onChange: () => vo
       button.setAttribute('aria-pressed', String(preselected && button.dataset.goal === goal));
     }
     kbPanel.hidden = goal !== 'form' || cleaning;
+    feedPanel.hidden = goal !== 'instagram' || cleaning || misfits === 0;
+    byId('feed-title').textContent = t('feedMisfits', { n: misfits });
+    const feedText = t(addSpace.checked ? 'feedSpaced' : 'feedCropped');
+    if (byId('feed-text').textContent !== feedText) byId('feed-text').textContent = feedText;
+    byId('space-colors').hidden = !addSpace.checked;
+    for (const button of spaceColors) button.setAttribute('aria-pressed', String(button.dataset.space === space));
     for (const chip of chips) chip.setAttribute('aria-pressed', String(Number(chip.dataset.kb) === kb()));
     kbInput.setAttribute('aria-invalid', String(kb() === null));
     const error = kb() === null ? t('kbError', { min: MIN_FORM_KB, max: MAX_FORM_KB }) : '';
@@ -102,7 +115,7 @@ export function initTarget(t: Translate, getLang: () => Lang, onChange: () => vo
     plan.hidden = plan.textContent === '';
   }
 
-  for (const box of [strip, keepDate, keepCamera, cleanOnly]) box.addEventListener('change', onChange);
+  for (const box of [addSpace, strip, keepDate, keepCamera, cleanOnly]) box.addEventListener('change', onChange);
   for (const button of shortcuts) {
     button.addEventListener('click', () => {
       goal = button.dataset.goal as Goal;
@@ -116,9 +129,15 @@ export function initTarget(t: Translate, getLang: () => Lang, onChange: () => vo
     if (name !== 'goal') return;
     goal = value as Goal;
     onChange();
-    // On a phone the KB box would otherwise open behind the button at the bottom.
-    if (goal === 'form') kbPanel.scrollIntoView({ block: 'center' });
+    // On a phone a panel would otherwise open behind the button at the bottom.
+    for (const panel of [kbPanel, feedPanel]) if (!panel.hidden) panel.scrollIntoView({ block: 'center' });
   });
+  for (const button of spaceColors) {
+    button.addEventListener('click', () => {
+      space = button.dataset.space as Space;
+      onChange();
+    });
+  }
   kbInput.addEventListener('input', onChange);
   // The new number should replace the old one, not be added to its end.
   kbInput.addEventListener('click', () => kbInput.select());
@@ -143,6 +162,7 @@ export function initTarget(t: Translate, getLang: () => Lang, onChange: () => vo
     format: () => (byFormat ? format : 'jpg'),
     keep: () => ({ all: !strip.checked, date: keepDate.checked, camera: keepCamera.checked }),
     limits,
+    feed: () => (mode() === 'fit' && goal === 'instagram' ? { space: addSpace.checked ? space : null } : null),
     valid,
     render,
   };

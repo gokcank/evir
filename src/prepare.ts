@@ -1,12 +1,14 @@
-import { decode, encode, encodeWithin, hasTransparency, release } from './convert/convert';
+import { addSpace, decode, encode, encodeWithin, hasTransparency, release } from './convert/convert';
 import type { Limits } from './convert/fit';
 import { ConvertError, type InputType, type OutputFormat } from './convert/types';
+import { feedCrop, placeInFeed } from './frame';
+import { INSTAGRAM_WIDTH } from './goals';
 import type { Bytes } from './metadata/bytes';
 import { isPrintJpeg } from './metadata/jpeg';
 import {
   addDetails, carriedSize, cleanedFormat, cleanFile, detailsToCarry, readMetadata, type Keep,
 } from './metadata/metadata';
-import type { Result, Source } from './report';
+import type { Result, Source, Space } from './report';
 
 export interface Order {
   /** `clean` only removes metadata, `fit` makes a JPG within the limits, `format` saves in the chosen format. */
@@ -14,6 +16,8 @@ export interface Order {
   format: OutputFormat;
   limits: Limits;
   keep: Keep;
+  /** Set for the Instagram feed, which only shows certain shapes; `space` fills up the rest. */
+  feed: { space: Space | null } | null;
 }
 
 const MIME: Record<OutputFormat, string> = { jpg: 'image/jpeg', png: 'image/png', webp: 'image/webp', avif: 'image/avif' };
@@ -21,9 +25,10 @@ const READ_AS: Record<OutputFormat, InputType> = { jpg: 'jpeg', png: 'png', webp
 
 /** A JPG that is already fine keeps its picture as it is; compressing it again would only cost quality. */
 function reuseJpeg(bytes: Bytes, source: Source, { limits, keep }: Order): Bytes | null {
-  const { maxSide = Infinity, maxBytes = Infinity } = limits;
+  const { maxSide = Infinity, maxWidth = Infinity, maxBytes = Infinity } = limits;
   // Some places ignore the turning mark, so photos that need it are made upright instead.
   if (!source.metadata || source.metadata.orientation !== 1 || Math.max(...source.size) > maxSide) return null;
+  if (source.size[0] > maxWidth) return null;
   if (isPrintJpeg(bytes)) return null;
   if (keep.all && bytes.length <= maxBytes) return bytes;
   // Without a hidden video or preview it may still fit.
@@ -33,13 +38,16 @@ function reuseJpeg(bytes: Bytes, source: Source, { limits, keep }: Order): Bytes
   return smaller.length <= maxBytes ? smaller : null;
 }
 
-const finish = (bytes: Bytes, format: OutputFormat, rest: Pick<Result, 'size' | 'recompressed' | 'flattened' | 'keptAll'>): Result => ({
+const finish = (bytes: Bytes, format: OutputFormat, rest: Pick<Result, 'size' | 'recompressed' | 'flattened' | 'keptAll' | 'cropped' | 'framed'>): Result => ({
   ...rest, format, blob: new Blob([bytes], { type: MIME[format] }), metadata: readMetadata(bytes, READ_AS[format]),
 });
 
 export async function prepare(file: Blob, source: Source, order: Order, signal: AbortSignal): Promise<Result> {
-  const { mode, format, limits, keep } = order;
-  const untouched = { size: source.size, recompressed: false, flattened: false, keptAll: keep.all };
+  const { mode, format, limits, keep, feed } = order;
+  const crop = feed && feedCrop(source.size);
+  const space = crop && feed.space;
+  const shape: Pick<Result, 'cropped' | 'framed'> = { cropped: space ? null : crop };
+  const untouched = { size: source.size, recompressed: false, flattened: false, keptAll: keep.all, ...shape };
 
   if (mode === 'clean') {
     const own = cleanedFormat(source.type);
@@ -51,24 +59,31 @@ export async function prepare(file: Blob, source: Source, order: Order, signal: 
     }
   }
 
-  if (source.type === 'jpeg' && format === 'jpg') {
+  if (source.type === 'jpeg' && format === 'jpg' && !space) {
     const reused = reuseJpeg(new Uint8Array(await file.arrayBuffer()), source, order);
     if (reused) return finish(reused, 'jpg', untouched);
   }
 
-  const picture = await decode(file, source.type, signal);
+  let picture = await decode(file, source.type, signal);
   try {
     const flattened = format === 'jpg' && source.type !== 'jpeg' && hasTransparency(picture);
+    if (space) {
+      const placement = placeInFeed(source.size, INSTAGRAM_WIDTH);
+      const framed = addSpace(picture, placement, space);
+      release(picture);
+      picture = framed;
+      shape.framed = { ...placement.photo, space };
+    }
     const original = new Uint8Array(await file.arrayBuffer());
     const choices = (size: [number, number]) =>
       detailsToCarry(original, source.type, source.metadata, keep, size, limits.maxBytes);
     const pack = async (blob: Blob, size: [number, number], choice: number) => finish(
       addDetails(new Uint8Array(await blob.arrayBuffer()), format, choices(size)[choice]!), format,
-      { size, recompressed: true, flattened, keptAll: keep.all },
+      { size, recompressed: true, flattened, keptAll: keep.all, ...shape },
     );
     if (mode === 'format') return await pack(await encode(picture, format, signal), source.size, 0);
 
-    const sizes = choices(source.size).map(carriedSize);
+    const sizes = choices([picture.width, picture.height]).map(carriedSize);
     for (let choice = 0; ; choice++) {
       try {
         const maxBytes = limits.maxBytes && limits.maxBytes - sizes[choice]!;

@@ -2,6 +2,7 @@ import { decode, release } from './convert/convert';
 import { detectType, HEAD_BYTES } from './convert/detect';
 import { ConvertError, TYPE_LABELS, type ErrorCode, type InputType } from './convert/types';
 import { formatSize, outputName, wrongExtension } from './format';
+import { feedCrop } from './frame';
 import { translate, type Lang, type MessageKey } from './i18n';
 import { renderIcons } from './icons';
 import { cameraName, formatDate, formatPlace } from './metadata/describe';
@@ -86,7 +87,7 @@ export function initFiles(getLang: () => Lang): { render: () => void } {
     ({ file, source: { type: type!, animated, size: size!, metadata }, result: result! });
 
   function openReport(item: Item): void {
-    const titles = { whatsapp: 'readyWhatsapp', email: 'readyEmail', form: 'readyForm' } as const;
+    const titles = { whatsapp: 'readyWhatsapp', email: 'readyEmail', form: 'readyForm', instagram: 'readyInstagram' } as const;
     const goal = target.goal();
     report.open(finished(item), t(goal ? titles[goal] : 'readyAny'));
   }
@@ -125,9 +126,12 @@ export function initFiles(getLang: () => Lang): { render: () => void } {
     part('inside').textContent = inside;
 
     const extension = type && wrongExtension(file.name, type);
+    const feed = target.feed();
+    const crop = feed && !feed.space && item.size && feedCrop(item.size);
     const notes = [
       extension && t('noteRenamed', { ext: extension, type: TYPE_LABELS[type!] }),
       item.animated && target.mode() !== 'clean' && t('noteAnimated'),
+      crop && t(crop === 'ends' ? 'noteCropEnds' : 'noteCropSides'),
       state === 'done' && result!.size[0] < item.size![0] && Math.max(...result!.size) < SMALL_SIDE && t('noteSmall'),
     ].filter(Boolean);
     part('note').hidden = notes.length === 0;
@@ -139,7 +143,7 @@ export function initFiles(getLang: () => Lang): { render: () => void } {
     if (state === 'done' && result) {
       outcome.append([
         TYPE_LABELS[result.format], formatSize(result.blob.size, lang),
-        result.size[0] !== item.size![0] && formatPixels(result.size),
+        formatPixels(result.size) !== formatPixels(item.size!) && formatPixels(result.size),
       ].filter(Boolean).join(' · '), changeBadge(file.size, result.blob.size, t, lang));
     } else if (state === 'failed') {
       outcome.textContent = t(ERRORS[item.error!]) + (item.error === 'unknown' ? ` ${t('supported')}` : '');
@@ -166,6 +170,7 @@ export function initFiles(getLang: () => Lang): { render: () => void } {
       case 'whatsapp': return t('prepareWhatsapp');
       case 'email': return t('prepareEmail');
       case 'form': return t('prepareForm');
+      case 'instagram': return t('prepareInstagram');
       default: return ready === 1 ? t('convertOne') : t('convertMany', { n: ready });
     }
   }
@@ -181,7 +186,8 @@ export function initFiles(getLang: () => Lang): { render: () => void } {
     work.hidden = items.length === 0;
     title.textContent = items.length === 1 ? t('filesOne') : t('filesMany', { n: items.length });
     items.forEach(renderRow);
-    target.render(run !== null, usable(), run !== null || ready > 0, insidePhotos());
+    target.render(run !== null, usable(), run !== null || ready > 0, insidePhotos(),
+      items.filter(({ size }) => size && feedCrop(size)).length);
     convertButton.classList.toggle('stop', run !== null);
     convertButton.hidden = !run && ready === 0;
     convertButton.disabled = !run && !target.valid();
@@ -263,6 +269,7 @@ export function initFiles(getLang: () => Lang): { render: () => void } {
     const { signal } = current.stop;
     const order = {
       mode: target.mode(), format: target.format(), limits: target.limits(usable()), keep: target.keep(),
+      feed: target.feed(),
     };
     run = current;
     for (const item of queue) item.state = 'waiting';

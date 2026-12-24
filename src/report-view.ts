@@ -81,6 +81,8 @@ export function initReport(t: Translate, getLang: () => Lang): { open: (item: Fi
     share.hidden = !navigator.canShare?.({ files: [asFile(shown)] });
   }
 
+  const stage = ({ source, result }: Finished) => (result.framed ? result.size : source.size);
+
   /** Draws both at the size they appear on the screen, the way they would be looked at. */
   async function draw(item: Finished): Promise<void> {
     const pictures = [[before, item.file, item.source.type], [after, item.result.blob, RESULT_TYPES[item.result.format]]] as const;
@@ -88,12 +90,19 @@ export function initReport(t: Translate, getLang: () => Lang): { open: (item: Fi
       for (const [target, blob, type] of pictures) {
         const picture = await decode(blob, type);
         if (shown === item) {
-          const width = Math.min(1400, item.source.size[0]);
-          target.width = width;
-          target.height = Math.max(1, Math.round((width * item.source.size[1]) / item.source.size[0]));
+          const { framed } = item.result;
+          const [stageWidth, stageHeight] = stage(item);
+          target.width = Math.min(1400, stageWidth);
+          target.height = Math.max(1, Math.round((target.width * stageHeight) / stageWidth));
           const context = target.getContext('2d')!;
           context.imageSmoothingQuality = 'high';
-          context.drawImage(picture, 0, 0, target.width, target.height);
+          if (framed && target === before) {
+            // The old photo goes where it is in the new one, so the two can be compared.
+            const scale = target.width / stageWidth;
+            context.drawImage(picture, framed.x * scale, framed.y * scale, framed.width * scale, framed.height * scale);
+          } else {
+            context.drawImage(picture, 0, 0, target.width, target.height);
+          }
         }
         release(picture);
         if (shown !== item) return;
@@ -143,7 +152,7 @@ export function initReport(t: Translate, getLang: () => Lang): { open: (item: Fi
     open(item, heading) {
       shown = item;
       title = heading;
-      const [width, height] = item.source.size;
+      const [width, height] = stage(item);
       compare.style.setProperty('--ratio', String(width / height));
       compare.classList.remove('ready');
       compare.hidden = !item.result.recompressed; // Two identical pictures would tell nothing.

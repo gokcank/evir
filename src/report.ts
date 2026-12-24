@@ -3,6 +3,8 @@ import type { Lang, MessageKey } from './i18n';
 import { cameraName, formatDate, formatPlace } from './metadata/describe';
 import type { Metadata } from './metadata/exif';
 
+export type Space = 'white' | 'black';
+
 export interface Result {
   blob: Blob;
   format: OutputFormat;
@@ -13,6 +15,10 @@ export interface Result {
   flattened: boolean;
   /** Metadata was meant to stay, so anything missing could not be carried over. */
   keptAll: boolean;
+  /** The part that the Instagram feed will cut off. */
+  cropped?: 'ends' | 'sides' | null;
+  /** Where the photo is when space was added around it. */
+  framed?: { x: number; y: number; width: number; height: number; space: Space };
   /** Read back from the new file, so the report never relies on what was meant to happen. */
   metadata: Metadata | null;
 }
@@ -75,6 +81,8 @@ function metadataChanges({ type, metadata: before }: Source, { metadata: after, 
 /** Everything that is different in the new file, and the important things that are not. */
 export function listChanges(source: Source, result: Result, lang: Lang): Change[] {
   const changes: Change[] = [];
+  const { framed } = result;
+  const photoSize: [number, number] = framed ? [framed.width, framed.height] : result.size;
   const [from, to] = [TYPE_LABELS[source.type], TYPE_LABELS[result.format]];
   if (from !== to) changes.push({ icon: 'image', key: 'repFormat', values: { from, to } });
 
@@ -82,20 +90,29 @@ export function listChanges(source: Source, result: Result, lang: Lang): Change[
     changes.push({ icon: 'image', key: 'repUntouched' });
   } else {
     if (source.type === 'svg') {
-      changes.push({ icon: 'scaling', key: 'repDrawing', values: { size: formatPixels(result.size) } });
-    } else if (source.size[0] !== result.size[0]) {
+      changes.push({ icon: 'scaling', key: 'repDrawing', values: { size: formatPixels(photoSize) } });
+    } else if (source.size[0] !== photoSize[0]) {
       changes.push({
         icon: 'scaling', key: 'repResized', warn: true, detail: 'repResizedDetail',
-        values: { from: formatPixels(source.size), to: formatPixels(result.size) },
+        values: { from: formatPixels(source.size), to: formatPixels(photoSize) },
       });
     } else {
-      changes.push({ icon: 'scaling', key: 'repSameSize', values: { size: formatPixels(result.size) } });
+      changes.push({ icon: 'scaling', key: 'repSameSize', values: { size: formatPixels(photoSize) } });
+    }
+    if (framed) {
+      changes.push({
+        icon: 'frame', key: framed.space === 'white' ? 'repSpaceWhite' : 'repSpaceBlack', detail: 'repSpaceDetail',
+        values: { size: formatPixels(result.size) },
+      });
     }
     changes.push(result.format === 'png'
       ? { icon: 'image', key: 'repLossless' }
       : { icon: 'image', key: 'repCompressed', detail: 'repCompressedDetail' });
     if (result.flattened) changes.push({ icon: 'triangle-alert', key: 'repWhite', warn: true });
     if (source.animated) changes.push({ icon: 'triangle-alert', key: 'repFrame', warn: true });
+  }
+  if (result.cropped) {
+    changes.push({ icon: 'crop', key: result.cropped === 'ends' ? 'noteCropEnds' : 'noteCropSides', warn: true });
   }
   const details = metadataChanges(source, result, lang);
   // A place that is still inside matters more than anything else here.

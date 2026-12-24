@@ -3,6 +3,7 @@ import { ConvertError } from './types';
 export interface Limits {
   /** Longest side in pixels. */
   maxSide?: number;
+  maxWidth?: number;
   maxBytes?: number;
 }
 
@@ -24,11 +25,11 @@ const SEARCH_STEPS = 5;
 export async function fit<T extends { size: number }>(
   width: number,
   height: number,
-  { maxSide = Infinity, maxBytes = Infinity }: Limits,
+  { maxSide = Infinity, maxWidth = Infinity, maxBytes = Infinity }: Limits,
   encodeAt: (width: number, height: number, quality: number) => Promise<T>,
 ): Promise<Fitted<T>> {
   const longest = Math.max(width, height);
-  let scale = Math.min(1, maxSide / longest);
+  let scale = Math.min(1, maxSide / longest, maxWidth / width);
   const smallest = Math.min(scale, MIN_SIDE / longest);
   const attempt = async (quality: number): Promise<Fitted<T>> => {
     const size = [width, height].map((side) => Math.max(1, Math.round(side * scale))) as [number, number];

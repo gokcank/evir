@@ -40,6 +40,7 @@
           <button type="button" data-goal="whatsapp" aria-pressed="false" data-i18n="goalWhatsapp">WhatsApp</button>
           <button type="button" data-goal="email" aria-pressed="false" data-i18n="goalEmail">E-posta</button>
           <button type="button" data-goal="form" aria-pressed="false" data-i18n="goalForm">Başvuru formu</button>
+          <button type="button" data-goal="instagram" aria-pressed="false" data-i18n="goalInstagram">Instagram</button>
         </div>
         <div class="privacy">
           <i data-icon="shield-check"></i>
@@ -65,6 +66,7 @@
             <label><input type="radio" name="goal" value="whatsapp" checked /><i data-icon="message-circle"></i><span><strong data-i18n="goalWhatsapp">WhatsApp</strong><span data-i18n="goalWhatsappHint">Hızlı gider, her telefonda açılır</span></span><i class="tick" data-icon="check"></i></label>
             <label><input type="radio" name="goal" value="email" /><i data-icon="mail"></i><span><strong data-i18n="goalEmail">E-posta</strong><span data-i18n="goalEmailHint">Eke sığacak kadar küçülür</span></span><i class="tick" data-icon="check"></i></label>
             <label><input type="radio" name="goal" value="form" /><i data-icon="clipboard-list"></i><span><strong data-i18n="goalForm">Başvuru formu</strong><span data-i18n="goalFormHint">Verilen KB sınırının altına iner</span></span><i class="tick" data-icon="check"></i></label>
+            <label><input type="radio" name="goal" value="instagram" /><i data-icon="grid"></i><span><strong data-i18n="goalInstagram">Instagram</strong><span data-i18n="goalInstagramHint">Akışın genişliğine iner</span></span><i class="tick" data-icon="check"></i></label>
           </div>
           <div id="kb-panel" hidden>
             <label for="kb" data-i18n="kbLabel">En fazla kaç KB olsun?</label>
@@ -76,6 +78,15 @@
               <button type="button" data-kb="1000">1 MB</button>
             </div>
             <p id="kb-error" role="alert"></p>
+          </div>
+          <div id="feed-panel" hidden>
+            <strong id="feed-title"></strong>
+            <p id="feed-text" role="status"></p>
+            <label class="check"><input id="add-space" type="checkbox" autocomplete="off" /><span data-i18n="addSpace">Kenarlara boşluk ekleyip sığdır</span></label>
+            <div id="space-colors" class="chips" role="group" data-i18n-label="spaceColor" hidden>
+              <button type="button" data-space="white" data-i18n="spaceWhite">Beyaz</button>
+              <button type="button" data-space="black" data-i18n="spaceBlack">Siyah</button>
+            </div>
           </div>
         </fieldset>
         <fieldset id="formats" hidden>

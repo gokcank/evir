@@ -1,3 +1,4 @@
+import type { Placement } from '../frame';
 import { decodeHeic, encodeWithEngine } from './engine';
 import { fit, type Fitted, type Limits } from './fit';
 import { ConvertError, type InputType, type OutputFormat } from './types';
@@ -147,6 +148,21 @@ function shrinkTowards(source: HTMLCanvasElement, width: number): HTMLCanvasElem
     current = half;
   }
   return current;
+}
+
+/** Draws the whole photo with empty space around it. */
+export function addSpace(source: HTMLCanvasElement, { canvas: [width, height], photo }: Placement, color: string): HTMLCanvasElement {
+  const [framed, context] = createCanvas(width, height);
+  context.fillStyle = color;
+  context.fillRect(0, 0, width, height);
+  // Clear parts of the photo turn white, as in every other JPG, whatever the colour around it.
+  context.fillStyle = '#fff';
+  context.fillRect(photo.x, photo.y, photo.width, photo.height);
+  const base = shrinkTowards(source, photo.width);
+  context.imageSmoothingQuality = 'high';
+  context.drawImage(base, photo.x, photo.y, photo.width, photo.height);
+  if (base !== source) release(base);
+  return framed;
 }
 
 /** Saves a JPG that stays within the limits. */

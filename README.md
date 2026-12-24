@@ -1,7 +1,7 @@
 # Evir
 
-**Pick it, fit it, send it.** Evir gets your photos ready for where they are going: WhatsApp, email or an online
-form with a size limit. It is free, has no ads, and does all the work in your browser, so files never
+**Pick it, fit it, send it.** Evir gets your photos ready for where they are going: WhatsApp, email, Instagram
+or an online form with a size limit. It is free, has no ads, and does all the work in your browser, so files never
 leave your device.
 
 **Open it: <https://gokcank.github.io/evir/>**
@@ -9,7 +9,8 @@ leave your device.
 ## What it does
 
 - Open JPG, PNG, WebP, AVIF, HEIC, GIF (first frame), BMP and SVG; save as JPG, PNG, WebP or AVIF
-- Three goals: WhatsApp, email, and online forms with a KB limit
+- Four goals: WhatsApp, email, online forms with a KB limit, and Instagram, where photos of the wrong shape can get
+  space around them instead of being cropped
 - Several photos at once: download them one by one or together as a ZIP, or share them all with another app
 - A plain report of what changed, with a before/after comparison
 - Shows the location, date and camera details hidden in a photo. They stay unless you choose to remove them, and the
@@ -33,8 +34,8 @@ npm run build      # type check and production build
 
 ## Türkçe
 
-**Evir, çevir, gönder.** Evir, fotoğraflarını gideceği yere göre hazırlar: WhatsApp, e-posta veya boyut sınırı olan
-bir başvuru formu. Ücretsiz ve reklamsızdır. Bütün işi tarayıcında yapar, yani dosyaların
+**Evir, çevir, gönder.** Evir, fotoğraflarını gideceği yere göre hazırlar: WhatsApp, e-posta, Instagram veya boyut sınırı
+olan bir başvuru formu. Ücretsiz ve reklamsızdır. Bütün işi tarayıcında yapar, yani dosyaların
 cihazından çıkmaz. İlk açılıştan sonra internetsiz de çalışır ve ana ekrana eklenebilir. Fotoğraftaki konum, tarih ve
 kamera bilgisini gösterir, istersen siler; sonunda neyin değiştiğini açıkça yazar. Birden çok fotoğrafı ZIP olarak birlikte indirebilir
 veya hepsini paylaşabilirsin.
