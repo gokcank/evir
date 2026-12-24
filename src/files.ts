@@ -7,7 +7,7 @@ import { translate, type Lang, type MessageKey } from './i18n';
 import { renderIcons } from './icons';
 import { cameraName, formatDate, formatPlace } from './metadata/describe';
 import { readMetadata, type Metadata } from './metadata/metadata';
-import { PAPER_LABELS, printSharpness } from './print';
+import { PAPER_LABELS, paperCrop, printSharpness } from './print';
 import { prepare } from './prepare';
 import { formatPixels, type Result } from './report';
 import { changeBadge, initReport, save, type Finished } from './report-view';
@@ -131,10 +131,12 @@ export function initFiles(getLang: () => Lang): { render: () => void } {
     const crop = feed && !feed.space && item.size && feedCrop(item.size);
     const paper = target.paper();
     const print = paper && item.size && printSharpness(item.size, paper);
+    const cut = paper && item.size && paperCrop(item.size, paper);
     const notes = [
       extension && t('noteRenamed', { ext: extension, type: TYPE_LABELS[type!] }),
       item.animated && target.mode() !== 'clean' && t('noteAnimated'),
       print && print !== 'sharp' && `${t(print === 'soft' ? 'repPrintSoft' : 'repPrintBlurry', { paper: PAPER_LABELS[paper] })}.`,
+      cut && t(cut === 'ends' ? 'notePaperEnds' : 'notePaperSides'),
       crop && t(crop === 'ends' ? 'noteCropEnds' : 'noteCropSides'),
       state === 'done' && result!.size[0] < item.size![0] && Math.max(...result!.size) < SMALL_SIDE && t('noteSmall'),
     ].filter(Boolean);

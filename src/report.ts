@@ -2,7 +2,7 @@ import { TYPE_LABELS, type InputType, type OutputFormat } from './convert/types'
 import type { Lang, MessageKey } from './i18n';
 import { cameraName, formatDate, formatPlace } from './metadata/describe';
 import type { Metadata } from './metadata/exif';
-import { PAPER_LABELS, printDpi, printSharpness, type Paper } from './print';
+import { PAPER_LABELS, paperCrop, printDpi, printSharpness, type Paper } from './print';
 
 export type Space = 'white' | 'black';
 
@@ -93,6 +93,8 @@ export function listChanges(source: Source, result: Result, lang: Lang): Change[
       icon: 'printer', key: PRINTS[sharpness], detail: 'repPrintDetail', warn: sharpness !== 'sharp',
       values: { paper: PAPER_LABELS[paper], dpi: String(printDpi(result.size, paper)) },
     });
+    const cut = paperCrop(result.size, paper);
+    if (cut) changes.push({ icon: 'crop', key: cut === 'ends' ? 'notePaperEnds' : 'notePaperSides', detail: 'repPaperDetail', warn: true });
   }
   const photoSize: [number, number] = framed ? [framed.width, framed.height] : result.size;
   const [from, to] = [TYPE_LABELS[source.type], TYPE_LABELS[result.format]];

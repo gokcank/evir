@@ -21,3 +21,14 @@ export function printSharpness(size: [width: number, height: number], paper: Pap
   if (dpi >= SHARP_DPI) return 'sharp';
   return dpi >= LEAST_DPI ? 'soft' : 'blurry';
 }
+
+/** Less than this is lost to trimming anyway. */
+const SHAPE_TOLERANCE = 0.01;
+
+/** Which part is cut off when the photo fills the whole paper; null when the shapes match. */
+export function paperCrop([width, height]: [width: number, height: number], paper: Paper): 'ends' | 'sides' | null {
+  const [short, long] = PAPERS[paper];
+  const difference = (width / height) / (width >= height ? long / short : short / long);
+  if (Math.abs(difference - 1) <= SHAPE_TOLERANCE) return null;
+  return difference < 1 ? 'ends' : 'sides';
+}
