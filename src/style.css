@@ -123,6 +123,11 @@ fieldset label:has(:focus-visible) { outline: 3px solid var(--primary); outline-
 .cards strong { display: block; font: 600 1.15rem/1.3 var(--display); }
 .cards span span { font-size: 0.875rem; }
 .cards label:has(:checked) { background: var(--primary); border-color: var(--primary); color: var(--on-primary); }
+/* Two goals side by side; one left over at the end keeps the wide form. */
+#goals .cards { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+#goals label:last-child:nth-child(odd) { grid-column: 1 / -1; }
+#goals .cards label:not(:last-child:nth-child(odd)) { display: grid; grid-template-columns: 1fr auto; align-content: start; gap: 0.5rem; }
+#goals .cards label:not(:last-child:nth-child(odd)) > span { grid-area: 2 / 1 / auto / -1; }
 #kb-panel { margin-top: 0.6rem; padding: 0.9rem; background: var(--surface); border: 1px solid var(--line); border-radius: 0.6rem; }
 .kb-box { display: flex; align-items: center; gap: 0.6rem; margin-block: 0.6rem; }
 .kb-box input { position: static; width: 7.5rem; height: 3.25rem; padding-inline: 0.75rem; opacity: 1; cursor: text; border: 2px solid var(--primary); border-radius: 0.5rem; background: var(--bg); color: var(--text); font: 700 1.5rem var(--display); }
