@@ -155,6 +155,9 @@ fieldset:disabled :is(label, input, button) { cursor: default; }
 .cta { width: 100%; min-height: 3.5rem; border-radius: 0.6rem; background: var(--primary); color: var(--on-primary); font-weight: 600; font-variant-numeric: tabular-nums; }
 .cta.stop { background: none; color: var(--primary); box-shadow: inset 0 0 0 2px var(--primary); }
 .cta:disabled { opacity: 0.5; cursor: default; }
+#all-status { margin-top: 0.3rem; font-size: 0.925rem; }
+.all-actions { display: flex; gap: 0.6rem; }
+.all-actions .cta { flex: 1; margin-top: 0.6rem; padding-inline: 0.5rem; }
 #plan { font-weight: 600; margin-bottom: 0.6rem; }
 .quiet { margin-top: 0.5rem; }
 
@@ -182,9 +185,13 @@ fieldset:disabled :is(label, input, button) { cursor: default; }
 #changes .warn i { color: var(--warn); }
 .report-actions { position: sticky; bottom: 0; display: flex; gap: 0.6rem; padding-block: 0.8rem max(1.25rem, env(safe-area-inset-bottom)); background: var(--bg); }
 #report .sheet { padding-bottom: 0; }
-.report-actions .cta { display: flex; align-items: center; justify-content: center; gap: 0.6rem; }
+:is(.report-actions, .all-actions) .cta { display: flex; align-items: center; justify-content: center; gap: 0.6rem; }
 
 #drop-hint { position: fixed; inset: 0.75rem; z-index: 1; display: grid; place-items: center; border: 3px dashed var(--accent); border-radius: 1rem; background: var(--hero); color: var(--on-hero); font: 700 2.5rem var(--display); pointer-events: none; }
+
+@media (max-width: 30rem) {
+  .all-actions i { display: none; }
+}
 
 @media (min-width: 52rem) {
   body { padding-inline: 3rem; padding-bottom: 3rem; }

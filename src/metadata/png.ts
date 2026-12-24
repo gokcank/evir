@@ -1,4 +1,4 @@
-import { ascii, FormatError, join, text, uint32, viewOf, type Bytes, type RawMetadata } from './bytes';
+import { ascii, crc32, FormatError, join, text, uint32, viewOf, type Bytes, type RawMetadata } from './bytes';
 
 const SIGNATURE_LENGTH = 8;
 /** Chunks that decide how the picture looks, moving pictures included. */
@@ -25,17 +25,6 @@ function readChunks(bytes: Uint8Array): Chunk[] {
     at = end;
   }
   throw new FormatError('incomplete PNG');
-}
-
-const crcTable = Uint32Array.from({ length: 256 }, (_, n) => {
-  let c = n;
-  for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1;
-  return c;
-});
-function crc32(bytes: Uint8Array): number {
-  let c = 0xffffffff;
-  for (const byte of bytes) c = crcTable[(c ^ byte) & 0xff]! ^ (c >>> 8);
-  return (c ^ 0xffffffff) >>> 0;
 }
 
 export function readPng(bytes: Uint8Array): RawMetadata {

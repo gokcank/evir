@@ -9,6 +9,7 @@ import { readMetadata, type Metadata } from './metadata/metadata';
 import { prepare } from './prepare';
 import { formatPixels, type Result } from './report';
 import { changeBadge, initReport, save, type Finished } from './report-view';
+import { initSaveAll } from './save-all';
 import { initTarget, type Inside } from './target';
 
 type State = 'reading' | 'ready' | 'waiting' | 'converting' | 'done' | 'failed';
@@ -78,6 +79,8 @@ export function initFiles(getLang: () => Lang): { render: () => void } {
   });
 
   const report = initReport(t, getLang);
+
+  const saveAll = initSaveAll(t);
 
   const finished = ({ file, type, animated = false, size, metadata = null, result }: Item): Finished =>
     ({ file, source: { type: type!, animated, size: size!, metadata }, result: result! });
@@ -188,6 +191,10 @@ export function initFiles(getLang: () => Lang): { render: () => void } {
       && !items.some((item) => item.state === 'reading');
     const message = allDone ? t(target.goal() === 'whatsapp' ? 'allDoneWhatsapp' : 'allDone') : '';
     if (status.textContent !== message) status.textContent = message;
+    saveAll.render(
+      allDone ? items.filter(({ state }) => state === 'done').map(finished) : [],
+      items.filter(({ state }) => state === 'failed').length,
+    );
     report.render();
   }
 

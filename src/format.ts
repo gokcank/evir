@@ -23,6 +23,22 @@ const splitName = (name: string): [string, string] => {
 
 export const outputName = (name: string, format: OutputFormat) => `${splitName(name)[0]}.${format}`;
 
+/** Numbers names that are taken; Windows treats upper and lower case as the same. */
+export function uniqueNames(names: readonly string[]): string[] {
+  const all = new Set(names.map((name) => name.toLowerCase()));
+  const used = new Set<string>();
+  return names.map((name) => {
+    const [base, extension] = splitName(name);
+    let unique = name;
+    for (let n = 2; used.has(unique.toLowerCase()); n++) {
+      const next = `${base} (${n}).${extension}`;
+      if (!all.has(next.toLowerCase())) unique = next;
+    }
+    used.add(unique.toLowerCase());
+    return unique;
+  });
+}
+
 const EXTENSIONS: Record<InputType, readonly string[]> = {
   jpeg: ['jpg', 'jpeg', 'jpe', 'jfif'], png: ['png', 'apng'], webp: ['webp'], avif: ['avif'],
   heic: ['heic', 'heif', 'hif'], gif: ['gif'], bmp: ['bmp', 'dib'], svg: ['svg'],

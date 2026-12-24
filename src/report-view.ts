@@ -22,13 +22,15 @@ export function changeBadge(before: number, after: number, t: Translate, lang: L
   return badge;
 }
 
-export function save({ file, result }: Finished): void {
+export function saveBlob(blob: Blob, name: string): void {
   const link = document.createElement('a');
-  link.href = URL.createObjectURL(result.blob);
-  link.download = outputName(file.name, result.format);
+  link.href = URL.createObjectURL(blob);
+  link.download = name;
   link.click();
   setTimeout(() => URL.revokeObjectURL(link.href), 60_000); // Some phones start reading late.
 }
+
+export const save = ({ file, result }: Finished) => saveBlob(result.blob, outputName(file.name, result.format));
 
 const asFile = ({ file, result }: Finished) =>
   new File([result.blob], outputName(file.name, result.format), { type: result.blob.type });
