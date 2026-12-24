@@ -24,8 +24,8 @@ export function offline(): Plugin {
       for (const path of site) hash.update(path).update(readFileSync(join(out, path)));
       const values: Record<string, string> = {
         __VERSION__: hash.digest('hex').slice(0, 12),
-        // The page is asked for by its folder, not by its file name.
-        __SITE__: JSON.stringify(site.map((path) => (path === 'index.html' ? './' : path))),
+        // Pages are asked for by their folder, not by their file name.
+        __SITE__: JSON.stringify(site.map((path) => (path === 'index.html' ? './' : path.replace(/\/index\.html$/, '/')))),
         __ENGINES__: JSON.stringify(engines),
       };
       writeFileSync(join(out, 'sw.js'), source.replace(/__(?:VERSION|SITE|ENGINES)__/g, (name) => values[name]!));

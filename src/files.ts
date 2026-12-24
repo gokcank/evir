@@ -51,7 +51,8 @@ function drawThumbnail(target: HTMLCanvasElement, picture: HTMLCanvasElement): v
   );
 }
 
-export function initFiles(getLang: () => Lang): { render: () => void } {
+/** `open` brings the photo tool to the screen. */
+export function initFiles(getLang: () => Lang, open: () => void): { render: () => void } {
   const byId = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
   const start = byId('start');
   const work = byId('work');
@@ -60,6 +61,7 @@ export function initFiles(getLang: () => Lang): { render: () => void } {
   const input = byId<HTMLInputElement>('file-input');
   const convertButton = byId<HTMLButtonElement>('convert');
   const status = byId('work-status');
+  const zipHint = byId('zip-hint');
   const dropHint = byId('drop-hint');
   const rowTemplate = byId<HTMLTemplateElement>('file-row');
 
@@ -196,6 +198,7 @@ export function initFiles(getLang: () => Lang): { render: () => void } {
     items.forEach(renderRow);
     target.render(run !== null, usable(), run !== null || ready > 0, insidePhotos(),
       items.flatMap(({ size }) => (size ? [size] : [])));
+    zipHint.hidden = usable() < 2 || (!run && ready === 0);
     convertButton.classList.toggle('stop', run !== null);
     convertButton.hidden = !run && ready === 0;
     convertButton.disabled = !run && !target.valid();
@@ -332,6 +335,7 @@ export function initFiles(getLang: () => Lang): { render: () => void } {
     if (!hasFiles(event)) return;
     event.preventDefault();
     dropHint.hidden = true;
+    open();
     add([...event.dataTransfer!.files]);
   });
 

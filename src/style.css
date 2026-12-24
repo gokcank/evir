@@ -11,6 +11,7 @@
 }
 
 [hidden] { display: none !important; }
+html:not([data-page='home']) [data-view='home'], html:not([data-page='photo']) [data-view='photo'] { display: none !important; }
 button { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; }
 :focus-visible { outline: 3px solid var(--primary); outline-offset: 3px; }
 i { display: inline-flex; flex: none; vertical-align: middle; }
@@ -30,10 +31,30 @@ body {
 
 header { display: flex; align-items: center; min-height: 4rem; gap: 0.25rem; }
 .logo { font-size: 1.6rem; font-weight: 700; margin-right: auto; }
+h1:focus { outline: none; }
+.back { display: flex; align-items: center; gap: 0.35rem; min-height: 3rem; margin-right: auto; color: inherit; text-decoration: none; }
+.back i svg { width: 1.3rem; height: 1.3rem; }
+.back .logo { margin: 0; }
 .logo span { display: inline-block; transform: rotate(-13deg); }
 header button { min-width: 3rem; height: 3rem; padding-inline: 0.75rem; border-radius: 0.5rem; color: var(--muted); font-weight: 600; }
 header button:last-child { margin-right: -0.75rem; }
 #lang .current { color: var(--text); text-decoration: underline; text-underline-offset: 0.25em; text-decoration-thickness: 2px; }
+
+#home { flex: 1; display: flex; flex-direction: column; gap: 1.1rem; padding-top: 0.5rem; }
+#home h1 { font-size: clamp(2.1rem, 10vw, 2.6rem); line-height: 1.08; font-weight: 700; text-wrap: balance; }
+.lead { max-width: 32rem; margin-top: 0.6rem; color: var(--muted); font-size: 1.05rem; }
+.tools { display: grid; gap: 0.75rem; }
+.tool { display: flex; flex-direction: column; gap: 0.35rem; padding: 1.25rem; background: var(--surface); border: 1px solid var(--line); border-radius: 0.75rem; color: inherit; text-decoration: none; }
+.tool.main { background: var(--hero); border-color: var(--hero); color: var(--on-hero); }
+.tool > i { color: var(--accent); margin-bottom: 1.6rem; }
+.tool > i svg { width: 2.4rem; height: 2.4rem; }
+.tool h2 { display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; font-size: 1.7rem; line-height: 1.15; font-weight: 700; }
+.places { margin-top: 0.3rem; font-size: 0.875rem; }
+.home-drop { display: none; color: var(--muted); font-size: 0.925rem; }
+.trust { display: grid; gap: 0.7rem; padding: 0; margin-top: 0.5rem; list-style: none; }
+.trust li { display: flex; align-items: center; gap: 0.75rem; }
+.trust strong, .trust span { display: block; }
+.trust span { color: var(--muted); font-size: 0.875rem; }
 
 #start { flex: 1; display: flex; flex-direction: column; gap: 1.35rem; padding-top: 0.5rem; }
 #start h1 { font-size: clamp(2.1rem, 10vw, 2.6rem); line-height: 1.08; font-weight: 700; max-width: 9em; text-wrap: balance; }
@@ -169,6 +190,7 @@ fieldset:disabled :is(label, input, button) { cursor: default; }
 .all-actions { display: flex; gap: 0.6rem; }
 .all-actions .cta { flex: 1; margin-top: 0.6rem; padding-inline: 0.5rem; }
 #plan { font-weight: 600; margin-bottom: 0.6rem; }
+#zip-hint { margin-bottom: 0.6rem; color: var(--muted); font-size: 0.925rem; }
 .quiet { margin-top: 0.5rem; }
 
 /* Result report */
@@ -205,8 +227,18 @@ fieldset:disabled :is(label, input, button) { cursor: default; }
 
 @media (min-width: 52rem) {
   body { padding-inline: 3rem; padding-bottom: 3rem; }
+  #home { gap: 2.2rem; padding-top: 2.5rem; }
+  #home h1 { font-size: clamp(3rem, 6vw, 4.75rem); }
+  .lead { font-size: 1.2rem; }
+  .tools { grid-template-columns: 3fr 2fr; gap: 1.25rem; }
+  .tool { min-height: 19rem; padding: 2rem; }
+  .tool:only-child { grid-column: 1 / -1; }
+  .tool > i { margin-bottom: auto; }
+  .tool h2 { font-size: 2.2rem; }
+  .home-drop { display: block; margin-top: -1.2rem; }
+  .trust { grid-template-columns: repeat(3, 1fr); gap: 2rem; margin: 0; }
   #start { display: grid; grid-template: auto 1fr / 5fr 6fr; gap: 2rem 4rem; padding-top: 2rem; max-height: 46rem; }
-  #start h1 { font-size: clamp(3rem, 6vw, 4.75rem); }
+  #start h1 { font-size: 3.4rem; }
   .picker { grid-column: 2; grid-row: 1 / 3; min-height: 26rem; padding: 2rem; }
   .picker strong { font-size: 2.6rem; }
   .more { align-self: end; }

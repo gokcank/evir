@@ -5,6 +5,7 @@ import './style.css';
 import { initFiles } from './files';
 import { messages, type MessageKey } from './i18n';
 import { renderIcons } from './icons';
+import { currentPage, initPages } from './pages';
 import { initOffline } from './offline';
 import {
   langFromBrowser, parseSettings, pickPalette, resolveTheme, STORAGE_KEY,
@@ -34,7 +35,8 @@ function save(): void {
 
 let settings: Settings = parseSettings(load(), langFromBrowser(navigator.languages));
 
-const files = initFiles(() => settings.lang);
+const pages = initPages(() => render());
+const files = initFiles(() => settings.lang, () => pages.open('photo'));
 
 function render(): void {
   const text = messages[settings.lang];
@@ -42,7 +44,7 @@ function render(): void {
   root.lang = settings.lang;
   root.dataset.palette = settings.palette;
   root.dataset.theme = theme;
-  document.title = text.title;
+  document.title = currentPage() === 'photo' ? text.titlePhoto : text.title;
   document.querySelector<HTMLMetaElement>('meta[name="theme-color"]')!.content = getComputedStyle(root).getPropertyValue('--bg').trim();
   for (const el of document.querySelectorAll<HTMLElement>('[data-i18n]')) {
     el.textContent = text[el.dataset.i18n as MessageKey];

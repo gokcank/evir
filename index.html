@@ -1,34 +1,64 @@
 <!doctype html>
-<html lang="tr" data-palette="murekkep" data-theme="light">
+<html lang="tr" data-palette="murekkep" data-theme="light" data-page="home">
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-    <title>Evir: fotoğrafını gideceği yere göre hazırla</title>
-    <meta name="description" content="Fotoğrafını WhatsApp, e-posta veya başvuru formu için cihazında hazırla. Ücretsiz ve reklamsız." />
+    <title>Evir: fotoğrafların için ücretsiz araçlar</title>
+    <meta name="description" content="Fotoğrafını WhatsApp, e-posta, Instagram, baskı veya başvuru formu için cihazında hazırla. Ücretsiz ve reklamsız." />
     <meta name="theme-color" content="#f5f6f1" />
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
     <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png" />
     <link rel="manifest" href="/manifest.webmanifest" />
     <script>
-      // Sets the colours before first paint. src/settings.ts validates the same value afterwards.
+      // Sets the colours and the tool before first paint. src/settings.ts and src/pages.ts do the same afterwards.
       (function (root) {
         var stored = {};
         try { stored = JSON.parse(localStorage.getItem('evir.settings')) || {}; } catch (e) {}
         var dark = stored.mode === 'dark' || (stored.mode !== 'light' && matchMedia('(prefers-color-scheme: dark)').matches);
         root.dataset.theme = dark ? 'dark' : 'light';
         if (/^(cini|kiremit|erik|altin)$/.test(stored.palette)) root.dataset.palette = stored.palette;
+        if (/\/foto\/?$/.test(location.pathname)) root.dataset.page = 'photo';
       })(document.documentElement);
     </script>
   </head>
   <body>
     <header>
-      <p class="logo" aria-label="Evir" role="img">E<span>v</span>ir</p>
+      <p class="logo" data-view="home" aria-label="Evir" role="img">E<span>v</span>ir</p>
+      <a class="back" data-view="photo" href="%BASE_URL%" data-page-link="home" data-i18n-label="backHome"><i data-icon="chevron-left"></i><span class="logo">E<span>v</span>ir</span></a>
       <button id="lang" type="button" data-i18n-label="switchLang"><span data-lang="tr">TR</span> / <span data-lang="en">EN</span></button>
       <button id="open-appearance" type="button" data-i18n-label="appearance"><i data-icon="palette"></i></button>
     </header>
 
-    <main id="start">
-      <h1 data-i18n="tagline">Evir, çevir, gönder.</h1>
+    <main id="home" data-view="home">
+      <div>
+        <h1 tabindex="-1" data-i18n="tagline">Evir, çevir, gönder.</h1>
+        <p class="lead" data-i18n="homeLead">Fotoğrafların için ücretsiz araçlar. Hepsi bu cihazda çalışır.</p>
+      </div>
+      <div class="tools">
+        <a class="tool main" href="%BASE_URL%foto/" data-page-link="photo">
+          <i data-icon="image-plus"></i>
+          <h2><span data-i18n="photoTool">Fotoğraf hazırla</span><i data-icon="arrow-right"></i></h2>
+          <p data-i18n="photoToolHint">Gideceği yere göre küçült veya formatını değiştir.</p>
+          <p class="places" data-i18n="photoToolPlaces">WhatsApp, e-posta, form, Instagram, web sitesi, baskı</p>
+        </a>
+      </div>
+      <p class="home-drop" data-i18n="homeDrop">Fotoğrafı bu sayfaya bırakırsan Fotoğraf hazırla’da açılır.</p>
+      <ul class="trust">
+        <li><i data-icon="shield-check"></i><div><strong data-i18n="trustPrivate">Dosyan cihazından çıkmaz</strong><span data-i18n="trustPrivateHint">Hiçbir yere yüklenmez.</span></div></li>
+        <li><i data-icon="wifi-off"></i><div><strong data-i18n="trustOffline">İnternetsiz de çalışır</strong><span data-i18n="trustOfflineHint">İlk açılıştan sonra bağlantı gerekmez.</span></div></li>
+        <li><i data-icon="heart"></i><div><strong data-i18n="trustFree">Ücretsiz ve reklamsız</strong><span data-i18n="trustFreeHint">Kaynak kodu herkese açık.</span></div></li>
+      </ul>
+      <p class="about-links">
+        <a href="https://github.com/gokcank/evir" target="_blank" rel="noopener" data-i18n="sourceCode">Kaynak kodu</a>
+        <a href="%BASE_URL%third-party-licenses.txt" target="_blank" data-i18n="licenses">Lisanslar</a>
+      </p>
+    </main>
+
+    <main id="start" data-view="photo">
+      <div>
+        <h1 tabindex="-1" data-i18n="photoTool">Fotoğraf hazırla</h1>
+        <p class="lead" data-i18n="photoLead">Gideceği yeri seç, gerisini Evir ayarlasın.</p>
+      </div>
       <button class="picker" type="button" data-pick>
         <i data-icon="image-plus"></i>
         <strong data-i18n="pick">Fotoğraf seç</strong>
@@ -48,14 +78,10 @@
           <i data-icon="shield-check"></i>
           <p><strong id="promise" data-i18n="privacy">Dosyan cihazından çıkmaz.</strong><span id="promise-hint" data-i18n="privacyHint">Dönüştürme bu cihazda yapılır.</span></p>
         </div>
-        <p class="about-links">
-          <a href="https://github.com/gokcank/evir" target="_blank" rel="noopener" data-i18n="sourceCode">Kaynak kodu</a>
-          <a href="third-party-licenses.txt" target="_blank" data-i18n="licenses">Lisanslar</a>
-        </p>
       </div>
     </main>
 
-    <main id="work" hidden>
+    <main id="work" data-view="photo" hidden>
       <section class="files" aria-labelledby="files-title">
         <h1 id="files-title" tabindex="-1"></h1>
         <ul id="file-list"></ul>
@@ -134,6 +160,7 @@
           <p id="place-stays" hidden><i data-icon="triangle-alert"></i><span data-i18n="placeStays">Konum dosyada kalacak.</span></p>
           <p id="work-status" role="status"></p>
           <p id="all-status" role="status"></p>
+          <p id="zip-hint" data-i18n="zipHint" hidden>Bitince hepsini ZIP olarak indirebilirsin.</p>
           <button id="convert" class="cta" type="button"></button>
           <div class="all-actions">
             <button id="share-all" class="cta stop" type="button" hidden><i data-icon="share-2"></i><span data-i18n="shareAll">Hepsini paylaş</span></button>

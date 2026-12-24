@@ -1,7 +1,9 @@
+import arrowRight from 'lucide-static/icons/arrow-right.svg?raw';
 import calendar from 'lucide-static/icons/calendar.svg?raw';
 import camera from 'lucide-static/icons/camera.svg?raw';
 import check from 'lucide-static/icons/check.svg?raw';
 import chevronDown from 'lucide-static/icons/chevron-down.svg?raw';
+import chevronLeft from 'lucide-static/icons/chevron-left.svg?raw';
 import chevronsLeftRight from 'lucide-static/icons/chevrons-left-right.svg?raw';
 import clipboardList from 'lucide-static/icons/clipboard-list.svg?raw';
 import contrast from 'lucide-static/icons/contrast.svg?raw';
@@ -10,6 +12,7 @@ import crop from 'lucide-static/icons/crop.svg?raw';
 import frame from 'lucide-static/icons/frame.svg?raw';
 import globe from 'lucide-static/icons/globe.svg?raw';
 import grid from 'lucide-static/icons/grid-3x3.svg?raw';
+import heart from 'lucide-static/icons/heart.svg?raw';
 import image from 'lucide-static/icons/image.svg?raw';
 import imagePlus from 'lucide-static/icons/image-plus.svg?raw';
 import info from 'lucide-static/icons/info.svg?raw';
@@ -24,13 +27,14 @@ import share2 from 'lucide-static/icons/share-2.svg?raw';
 import shieldCheck from 'lucide-static/icons/shield-check.svg?raw';
 import sun from 'lucide-static/icons/sun.svg?raw';
 import triangleAlert from 'lucide-static/icons/triangle-alert.svg?raw';
+import wifiOff from 'lucide-static/icons/wifi-off.svg?raw';
 import x from 'lucide-static/icons/x.svg?raw';
 
 const icons: Record<string, string> = {
-  calendar, camera, check, 'chevron-down': chevronDown, 'chevrons-left-right': chevronsLeftRight,
-  'clipboard-list': clipboardList, contrast, crop, download, frame, globe, grid, image, 'image-plus': imagePlus, info, mail,
+  'arrow-right': arrowRight, calendar, camera, check, 'chevron-down': chevronDown, 'chevron-left': chevronLeft, 'chevrons-left-right': chevronsLeftRight,
+  'clipboard-list': clipboardList, contrast, crop, download, frame, globe, grid, heart, image, 'image-plus': imagePlus, info, mail,
   'map-pin-off': mapPinOff, 'message-circle': messageCircle, moon, palette, printer, scaling, 'share-2': share2,
-  'shield-check': shieldCheck, sun, 'triangle-alert': triangleAlert, x,
+  'shield-check': shieldCheck, sun, 'triangle-alert': triangleAlert, 'wifi-off': wifiOff, x,
 };
 
 /** Fills every `<i data-icon="name">` with its inline SVG. */
