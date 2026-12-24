@@ -99,8 +99,8 @@ const box = (type: string, ...parts: Uint8Array[]) => {
 };
 const uint16 = (value: number) => Uint8Array.of(value >> 8, value & 0xff);
 
-/** Adds EXIF to a picture fresh from the AVIF encoder. Other files may use forms that are not handled here. */
-export function addExifToAvif(bytes: Uint8Array, exif: Uint8Array): Bytes {
+/** Adds metadata to a picture fresh from the AVIF encoder. Other files may use forms that are not handled here. */
+export function addToAvif(bytes: Uint8Array, exif: Uint8Array | null, xmp: Uint8Array | null = null): Bytes {
   const { meta, inside } = readMeta(bytes);
   const [main, info, places, links] = ['pitm', 'iinf', 'iloc', 'iref'].map((type) => find(inside, type));
   if (!main || !info || !places || bytes[main.body] !== 0 || bytes[info.body] !== 0) throw new FormatError('unknown form');
@@ -108,25 +108,31 @@ export function addExifToAvif(bytes: Uint8Array, exif: Uint8Array): Bytes {
   const view = viewOf(bytes);
   const locations = readLocations(bytes, places);
   if (locations.some(({ method }) => method !== 0)) throw new FormatError('unknown form');
-  const id = Math.max(...readItems(bytes, info).map((item) => item.id)) + 1;
-  const payload = join([uint32(0), exif]);
+  const firstId = Math.max(...readItems(bytes, info).map((item) => item.id)) + 1;
+  const added = [
+    ...(exif ? [{ type: 'Exif\0', content: join([uint32(0), exif]) }] : []),
+    ...(xmp ? [{ type: 'mime\0application/rdf+xml\0', content: xmp }] : []),
+  ].map((item, i) => ({ ...item, id: firstId + i }));
+  const payload = join(added.map(({ content }) => content));
 
-  const infoBox = box('iinf', new Uint8Array(4), uint16(view.getUint16(info.body + 4) + 1),
+  const infoBox = box('iinf', new Uint8Array(4), uint16(view.getUint16(info.body + 4) + added.length),
     bytes.subarray(info.body + 6, info.end),
-    box('infe', Uint8Array.of(2, 0, 0, 1), uint16(id), uint16(0), text('Exif\0')));
+    ...added.map(({ id, type }) => box('infe', Uint8Array.of(2, 0, 0, 1), uint16(id), uint16(0), text(type))));
   const linkBox = box('iref', links ? bytes.subarray(links.body, links.end) : new Uint8Array(4),
-    box('cdsc', uint16(id), uint16(1), uint16(view.getUint16(main.body + 4))));
-  const placeBox = (shift: number, exifAt: number) => box('iloc', new Uint8Array(4), Uint8Array.of(0x44, 0),
-    uint16(locations.length + 1),
+    ...added.map(({ id }) => box('cdsc', uint16(id), uint16(1), uint16(view.getUint16(main.body + 4)))));
+  const placeBox = (shift: number, payloadAt: number) => box('iloc', new Uint8Array(4), Uint8Array.of(0x44, 0),
+    uint16(locations.length + added.length),
     ...[...locations.map((l) => ({ ...l, extents: l.extents.map((e) => ({ ...e, offset: e.offset + shift })) })),
-      { id, extents: [{ offset: exifAt, length: payload.length }] }].flatMap((l) => [
+      ...added.map(({ id, content }, i) => ({
+        id, extents: [{ offset: added.slice(0, i).reduce((at, item) => at + item.content.length, payloadAt), length: content.length }],
+      }))].flatMap((l) => [
       uint16(l.id), uint16(0), uint16(l.extents.length),
       ...l.extents.flatMap(({ offset, length }) => [uint32(offset), uint32(length)]),
     ]));
-  const metaBox = (shift: number, exifAt: number) => box('meta', bytes.subarray(meta.body, meta.body + 4),
+  const metaBox = (shift: number, payloadAt: number) => box('meta', bytes.subarray(meta.body, meta.body + 4),
     ...inside.filter((child) => child !== links).flatMap((child) => {
       if (child === info) return [infoBox, linkBox];
-      return [child === places ? placeBox(shift, exifAt) : bytes.subarray(child.start, child.end)];
+      return [child === places ? placeBox(shift, payloadAt) : bytes.subarray(child.start, child.end)];
     }));
 
   // The list grows, so everything behind it moves; its own size does not depend on the numbers in it.

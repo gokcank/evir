@@ -8,6 +8,13 @@ import type { Lang, MessageKey } from './i18n';
 
 type Translate = (key: MessageKey, values?: Record<string, string | number>) => string;
 
+/** What the metadata of the chosen photos holds. */
+export interface Inside {
+  /** Empty when nothing was found. */
+  list: string;
+  location: boolean;
+}
+
 export interface Target {
   /** The place the photos are for, or null when none was chosen. */
   goal: () => Goal | null;
@@ -18,7 +25,7 @@ export interface Target {
   /** False while the KB box holds something that cannot be used. */
   valid: () => boolean;
   /** `pending` tells whether there is still something to convert. */
-  render: (locked: boolean, photos: number, pending: boolean) => void;
+  render: (locked: boolean, photos: number, pending: boolean, inside: Inside) => void;
 }
 
 /** The part of the screen that asks where the photos are going, or which format they should have. */
@@ -32,8 +39,10 @@ export function initTarget(t: Translate, getLang: () => Lang, onChange: () => vo
   const kbError = byId('kb-error');
   const plan = byId('plan');
   const section = byId('target');
-  const [keepDate, keepCamera, cleanOnly] = ['keep-date', 'keep-camera', 'clean-only']
-    .map((id) => byId<HTMLInputElement>(id)) as [HTMLInputElement, HTMLInputElement, HTMLInputElement];
+  const strip = byId<HTMLInputElement>('strip');
+  const keepDate = byId<HTMLInputElement>('keep-date');
+  const keepCamera = byId<HTMLInputElement>('keep-camera');
+  const cleanOnly = byId<HTMLInputElement>('clean-only');
   const shortcuts = [...document.querySelectorAll<HTMLButtonElement>('[data-goal]')];
   const chips = [...kbPanel.querySelectorAll<HTMLButtonElement>('[data-kb]')];
 
@@ -44,7 +53,7 @@ export function initTarget(t: Translate, getLang: () => Lang, onChange: () => vo
   let preselected = false;
 
   const kb = () => parseFormKb(kbInput.value);
-  const mode = () => (cleanOnly.checked ? 'clean' : byFormat ? 'format' : 'fit');
+  const mode = () => (strip.checked && cleanOnly.checked ? 'clean' : byFormat ? 'format' : 'fit');
   const valid = () => mode() !== 'fit' || goal !== 'form' || kb() !== null;
   const limits = (photos: number): Limits => (mode() !== 'fit' ? {} : goalLimits(goal, photos, kb() ?? MAX_FORM_KB));
 
@@ -60,16 +69,25 @@ export function initTarget(t: Translate, getLang: () => Lang, onChange: () => vo
     return t(photos > 1 ? 'planEach' : 'planOne', { size });
   }
 
-  function render(locked: boolean, photos: number, pending: boolean): void {
+  function metadataText({ list }: Inside): string {
+    if (!strip.checked) return list ? t('metaStays', { list }) : t('metaFoundNone');
+    if (keepDate.checked) return t(keepCamera.checked ? 'metaKeepBoth' : 'metaKeepDate');
+    return t(keepCamera.checked ? 'metaKeepCamera' : 'metaKeepNone');
+  }
+
+  function render(locked: boolean, photos: number, pending: boolean, inside: Inside): void {
     goals.hidden = byFormat;
     formats.hidden = !byFormat;
     const cleaning = mode() === 'clean';
     goals.disabled = formats.disabled = toggle.disabled = locked || cleaning;
-    keepDate.disabled = keepCamera.disabled = cleanOnly.disabled = locked;
+    strip.disabled = keepDate.disabled = keepCamera.disabled = cleanOnly.disabled = locked;
+    byId('strip-options').hidden = !strip.checked;
     section.classList.toggle('off', cleaning);
-    byId('meta-summary').textContent = t(keepDate.checked
-      ? (keepCamera.checked ? 'metaKeepBoth' : 'metaKeepDate')
-      : (keepCamera.checked ? 'metaKeepCamera' : 'metaKeepNone'));
+    const summary = byId('meta-summary');
+    const stays = inside.location && !strip.checked;
+    if (summary.textContent !== metadataText(inside)) summary.textContent = metadataText(inside);
+    summary.classList.toggle('warn', stays);
+    byId('place-stays').hidden = !stays || !pending;
     toggle.textContent = t(byFormat ? 'chooseGoal' : 'chooseFormat');
     for (const input of goals.querySelectorAll<HTMLInputElement>('[name="goal"]')) input.checked = input.value === goal;
     for (const button of shortcuts) {
@@ -84,7 +102,7 @@ export function initTarget(t: Translate, getLang: () => Lang, onChange: () => vo
     plan.hidden = plan.textContent === '';
   }
 
-  for (const box of [keepDate, keepCamera, cleanOnly]) box.addEventListener('change', onChange);
+  for (const box of [strip, keepDate, keepCamera, cleanOnly]) box.addEventListener('change', onChange);
   for (const button of shortcuts) {
     button.addEventListener('click', () => {
       goal = button.dataset.goal as Goal;
@@ -123,7 +141,7 @@ export function initTarget(t: Translate, getLang: () => Lang, onChange: () => vo
     goal: () => (mode() === 'fit' ? goal : null),
     mode,
     format: () => (byFormat ? format : 'jpg'),
-    keep: () => ({ date: keepDate.checked, camera: keepCamera.checked }),
+    keep: () => ({ all: !strip.checked, date: keepDate.checked, camera: keepCamera.checked }),
     limits,
     valid,
     render,

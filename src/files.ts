@@ -9,7 +9,7 @@ import { readMetadata, type Metadata } from './metadata/metadata';
 import { prepare } from './prepare';
 import { formatPixels, type Result } from './report';
 import { changeBadge, initReport, save, type Finished } from './report-view';
-import { initTarget } from './target';
+import { initTarget, type Inside } from './target';
 
 type State = 'reading' | 'ready' | 'waiting' | 'converting' | 'done' | 'failed';
 
@@ -98,13 +98,13 @@ export function initFiles(getLang: () => Lang): { render: () => void } {
     return parts.length ? t('metaInside', { list: parts.join(' · ') }) : '';
   }
 
-  function summaryText(): string {
+  function insidePhotos(): Inside {
     const count = (has: (found: Metadata) => unknown) => items.filter(({ metadata }) => metadata && has(metadata)).length;
     const parts = ([
       ['metaLocation', count((found) => found.location)], ['metaDate', count((found) => found.date)],
-      ['metaCamera', count(cameraName)],
-    ] as const).filter(([, n]) => n > 0).map(([key, n]) => `${t(key)} (${n})`);
-    return parts.length ? t('metaFound', { list: parts.join(', ') }) : t('metaFoundNone');
+      ['metaCamera', count(cameraName)], ['metaOther', count((found) => found.settings || found.other)],
+    ] as const).filter(([, n]) => n > 0).map(([key, n]) => (items.length === 1 ? t(key) : `${t(key)} (${n})`));
+    return { list: parts.join(', '), location: count((found) => found.location) > 0 };
   }
 
   function renderRow(item: Item): void {
@@ -158,7 +158,7 @@ export function initFiles(getLang: () => Lang): { render: () => void } {
   }
 
   function convertLabel(ready: number): string {
-    if (target.mode() === 'clean') return t('cleanMeta');
+    if (target.mode() === 'clean') return t('metaRemove');
     switch (target.goal()) {
       case 'whatsapp': return t('prepareWhatsapp');
       case 'email': return t('prepareEmail');
@@ -178,7 +178,7 @@ export function initFiles(getLang: () => Lang): { render: () => void } {
     work.hidden = items.length === 0;
     title.textContent = items.length === 1 ? t('filesOne') : t('filesMany', { n: items.length });
     items.forEach(renderRow);
-    target.render(run !== null, usable(), run !== null || ready > 0);
+    target.render(run !== null, usable(), run !== null || ready > 0, insidePhotos());
     convertButton.classList.toggle('stop', run !== null);
     convertButton.hidden = !run && ready === 0;
     convertButton.disabled = !run && !target.valid();
@@ -188,7 +188,6 @@ export function initFiles(getLang: () => Lang): { render: () => void } {
       && !items.some((item) => item.state === 'reading');
     const message = allDone ? t(target.goal() === 'whatsapp' ? 'allDoneWhatsapp' : 'allDone') : '';
     if (status.textContent !== message) status.textContent = message;
-    byId('meta-found').textContent = summaryText();
     report.render();
   }
 

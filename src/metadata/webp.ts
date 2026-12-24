@@ -60,20 +60,22 @@ function extendedHeader(picture: Chunk): Uint8Array {
   return header;
 }
 
-export function rewriteWebp(bytes: Uint8Array, exif: Uint8Array | null): Bytes {
+export function rewriteWebp(bytes: Uint8Array, exif: Uint8Array | null, xmp: Uint8Array | null = null): Bytes {
   const kept = readChunks(bytes).chunks.filter(({ type }) => NEEDED.has(type));
   const first = kept[0];
   if (!first) throw new FormatError('no picture');
+  const flags = (exif ? FLAG.exif : 0) | (xmp ? FLAG.xmp : 0);
   if (first.type === 'VP8X') {
     const body = first.body.slice();
-    body[0] = (body[0]! & ~(FLAG.exif | FLAG.xmp)) | (exif ? FLAG.exif : 0);
+    body[0] = (body[0]! & ~(FLAG.exif | FLAG.xmp)) | flags;
     kept[0] = { type: 'VP8X', body };
-  } else if (exif) {
+  } else if (flags) {
     const body = extendedHeader(first);
-    body[0]! |= FLAG.exif;
+    body[0]! |= flags;
     kept.unshift({ type: 'VP8X', body });
   }
   if (exif) kept.push({ type: 'EXIF', body: exif });
+  if (xmp) kept.push({ type: 'XMP ', body: xmp });
   const content = join(kept.flatMap(({ type, body }) =>
     [text(type), uint32(body.length, true), body, new Uint8Array(body.length % 2)]));
   return join([text('RIFF'), uint32(content.length + 4, true), text('WEBP'), content]);

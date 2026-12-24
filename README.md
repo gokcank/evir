@@ -11,7 +11,8 @@ leave your device.
 - Open JPG, PNG, WebP, AVIF, HEIC, GIF (first frame), BMP and SVG; save as JPG, PNG, WebP or AVIF
 - Three goals: WhatsApp, email, and online forms with a KB limit
 - A plain report of what changed, with a before/after comparison
-- Shows the location, date and camera details hidden in a photo and removes them; the date and camera model can be kept
+- Shows the location, date and camera details hidden in a photo. They stay unless you choose to remove them, and the
+  date and camera model can be kept on their own
 - Works offline after the first visit and can be added to the home screen; opening HEIC and saving AVIF need a
   connection the first time they are used
 - Turkish and English, five colour palettes, light and dark themes
@@ -34,7 +35,7 @@ npm run build      # type check and production build
 **Evir, çevir, gönder.** Evir, fotoğraflarını gideceği yere göre hazırlar: WhatsApp, e-posta veya boyut sınırı olan
 bir başvuru formu. Ücretsiz ve reklamsızdır. Bütün işi tarayıcında yapar, yani dosyaların
 cihazından çıkmaz. İlk açılıştan sonra internetsiz de çalışır ve ana ekrana eklenebilir. Fotoğraftaki konum, tarih ve
-kamera bilgisini gösterir ve siler; sonunda neyin değiştiğini açıkça yazar.
+kamera bilgisini gösterir, istersen siler; sonunda neyin değiştiğini açıkça yazar.
 
 ## License
 

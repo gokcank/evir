@@ -88,16 +88,18 @@
           </div>
         </fieldset>
         <button id="toggle-target" class="link" type="button"></button>
-        <details id="metadata">
-          <summary><span><strong data-i18n="metaTitle">Meta veriler</strong><span id="meta-summary"></span></span><i data-icon="chevron-down"></i></summary>
-          <p id="meta-found"></p>
-          <label class="check"><input id="keep-date" type="checkbox" /><span><span data-i18n="keepDate">Çekim tarihini koru</span></span></label>
-          <label class="check"><input id="keep-camera" type="checkbox" /><span><span data-i18n="keepCamera">Telefon veya kamera modelini koru</span></span></label>
-          <label class="check"><input id="clean-only" type="checkbox" /><span><span data-i18n="cleanOnly">Yalnızca meta verileri sil</span><small data-i18n="cleanOnlyHint">Görüntüye dokunulmaz, kalitesi aynı kalır. JPG, PNG ve WebP için.</small></span></label>
-          <p class="quiet" data-i18n="metaAlways">Konum ve diğer gizli bilgiler her zaman silinir.</p>
-        </details>
+        <section id="metadata" aria-labelledby="strip-title">
+          <label class="switch"><strong id="strip-title" data-i18n="metaRemove">Meta verileri sil</strong><input id="strip" type="checkbox" role="switch" aria-describedby="meta-summary" /></label>
+          <p id="meta-summary" role="status"></p>
+          <div id="strip-options" hidden>
+            <label class="check"><input id="keep-date" type="checkbox" /><span><span data-i18n="keepDate">Çekim tarihini koru</span></span></label>
+            <label class="check"><input id="keep-camera" type="checkbox" /><span><span data-i18n="keepCamera">Telefon veya kamera modelini koru</span></span></label>
+            <label class="check"><input id="clean-only" type="checkbox" /><span><span data-i18n="cleanOnly">Yalnızca meta verileri sil</span><small data-i18n="cleanOnlyHint">Görüntüye dokunulmaz, kalitesi aynı kalır. JPG, PNG ve WebP için.</small></span></label>
+          </div>
+        </section>
         <div class="actions">
           <p id="plan" hidden></p>
+          <p id="place-stays" hidden><i data-icon="triangle-alert"></i><span data-i18n="placeStays">Konum dosyada kalacak.</span></p>
           <p id="work-status" role="status"></p>
           <button id="convert" class="cta" type="button"></button>
           <p class="quiet" data-i18n="privacy">Dosyan cihazından çıkmaz.</p>

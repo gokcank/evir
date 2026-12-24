@@ -70,15 +70,17 @@ export function isPrintJpeg(bytes: Uint8Array): boolean {
 }
 
 /** Replaces all metadata without touching the picture. */
-export function rewriteJpeg(bytes: Uint8Array, exif: Uint8Array | null): Bytes {
+export function rewriteJpeg(bytes: Uint8Array, exif: Uint8Array | null, xmp: Uint8Array | null = null): Bytes {
   const { segments } = readSegments(bytes);
   const parts: Uint8Array[] = [Uint8Array.of(0xff, 0xd8)];
   const kept = segments.filter((segment) => isNeeded(bytes, segment)).map(({ start, end }) => bytes.subarray(start, end));
-  if (exif) {
-    const length = 2 + EXIF.length + exif.length;
-    const block = join([Uint8Array.of(0xff, 0xe1, length >> 8, length & 0xff), text(EXIF), exif]);
-    // Behind the JFIF part when there is one, since that has to come first.
-    kept.splice(kept[0]?.[1] === 0xe0 ? 1 : 0, 0, block);
-  }
+  const blocks = ([[EXIF, exif], [XMP, xmp]] as const).flatMap(([name, content]) => {
+    if (!content) return [];
+    const length = 2 + name.length + content.length;
+    if (length > 0xffff) throw new FormatError('too long for a JPG part');
+    return [join([Uint8Array.of(0xff, 0xe1, length >> 8, length & 0xff), text(name), content])];
+  });
+  // Behind the JFIF part when there is one, since that has to come first.
+  kept.splice(kept[0]?.[1] === 0xe0 ? 1 : 0, 0, ...blocks);
   return join([...parts, ...kept, Uint8Array.of(0xff, 0xd9)]);
 }

@@ -11,6 +11,8 @@ export interface Result {
   recompressed: boolean;
   /** Clear parts were filled with white. */
   flattened: boolean;
+  /** Metadata was meant to stay, so anything missing could not be carried over. */
+  keptAll: boolean;
   /** Read back from the new file, so the report never relies on what was meant to happen. */
   metadata: Metadata | null;
 }
@@ -35,23 +37,37 @@ export const formatPixels = (size: [number, number]) => size.join('\u00a0×\u00a
 /** Types that can carry details but cannot be read here, so there is nothing certain to say. */
 const HAS_READER: readonly InputType[] = ['jpeg', 'png', 'webp', 'heic', 'avif'];
 
-function metadataChanges(type: InputType, before: Metadata | null, after: Metadata | null, lang: Lang): Change[] {
+function metadataChanges({ type, metadata: before }: Source, { metadata: after, keptAll, recompressed }: Result, lang: Lang): Change[] {
   if (!HAS_READER.includes(type)) return [];
   if (!before || !after) return [{ icon: 'info', key: before ? 'repUnchecked' : 'repUnreadable', warn: !!before }];
   const changes: Change[] = [];
   if (before.location) {
     const text = formatPlace(before.location, lang);
     changes.push({
-      icon: after.location ? 'triangle-alert' : 'map-pin-off', key: after.location ? 'repLocationKept' : 'repLocationGone',
+      icon: after.location ? 'triangle-alert' : 'map-pin-off',
+      key: after.location ? 'repLocationKept' : keptAll ? 'repLocationLost' : 'repLocationGone',
       detail: text ? { text } : undefined, warn: !!after.location,
     });
   }
   if (before.date) {
-    changes.push({ icon: 'calendar', key: after.date ? 'repDateKept' : 'repDateGone', detail: { text: formatDate(before.date, lang) } });
+    changes.push({ icon: 'calendar', key: after.date ? 'repDateKept' : keptAll ? 'repDateLost' : 'repDateGone', detail: { text: formatDate(before.date, lang) } });
   }
   const camera = cameraName(before);
-  if (camera) changes.push({ icon: 'camera', key: cameraName(after) ? 'repCameraKept' : 'repCameraGone', detail: { text: camera } });
-  if (before.other && !after.other) changes.push({ icon: 'info', key: 'repOtherGone', detail: 'repOtherDetail' });
+  if (camera) changes.push({ icon: 'camera', key: cameraName(after) ? 'repCameraKept' : keptAll ? 'repCameraLost' : 'repCameraGone', detail: { text: camera } });
+  if (before.settings) {
+    changes.push({
+      icon: 'info', key: after.settings ? 'repSettingsKept' : keptAll ? 'repSettingsLost' : 'repSettingsGone',
+      detail: keptAll && !after.settings ? 'repSettingsLostDetail' : 'repSettingsDetail',
+    });
+  }
+  if (before.other) {
+    // Some of it may be missing from a new file even when the rest is there.
+    const kept = recompressed ? 'repOtherPartly' : 'repOtherKept';
+    changes.push({
+      icon: 'info', key: after.other ? kept : keptAll ? 'repOtherLost' : 'repOtherGone',
+      detail: 'repOtherDetail',
+    });
+  }
   if (changes.length === 0) changes.push({ icon: 'info', key: 'repNoMetadata' });
   return changes;
 }
@@ -81,5 +97,7 @@ export function listChanges(source: Source, result: Result, lang: Lang): Change[
     if (result.flattened) changes.push({ icon: 'triangle-alert', key: 'repWhite', warn: true });
     if (source.animated) changes.push({ icon: 'triangle-alert', key: 'repFrame', warn: true });
   }
-  return [...changes, ...metadataChanges(source.type, source.metadata, result.metadata, lang)];
+  const details = metadataChanges(source, result, lang);
+  // A place that is still inside matters more than anything else here.
+  return result.metadata?.location ? [details[0]!, ...changes, ...details.slice(1)] : [...changes, ...details];
 }
