@@ -38,6 +38,8 @@ kamera bilgisini gösterir ve siler; sonunda neyin değiştiğini açıkça yaza
 
 ## License
 
+Copyright (C) 2026 gokcank
+
 The code is licensed under the [GNU General Public License v3.0](LICENSE) only. The Evir name and logo are not
 covered by that license; see [TRADEMARK.md](TRADEMARK.md). Bundled fonts, icons and image engines keep their own
 licenses, listed in [third-party-licenses.txt](public/third-party-licenses.txt).

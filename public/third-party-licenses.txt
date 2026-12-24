@@ -1,3 +1,16 @@
+==== Evir ====
+
+Copyright (C) 2026 gokcank
+
+Evir is free software: you can redistribute it and/or modify it under the terms of version 3 of the GNU General Public
+License as published by the Free Software Foundation. It comes with ABSOLUTELY NO WARRANTY.
+
+Licence: https://github.com/gokcank/evir/blob/main/LICENSE
+Source code: https://github.com/gokcank/evir
+
+The Evir name and logo are not covered by that licence.
+The parts below were made by others and keep their own licences.
+
 ==== @fontsource-variable/bricolage-grotesque ====
 
 Copyright 2022 The Bricolage Grotesque Project Authors (https://github.com/ateliertriay/bricolage)
