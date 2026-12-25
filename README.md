@@ -22,6 +22,8 @@ leave your device.
 ### Clean Metadata
 
 - Shows the location, date, phone or camera model and other details inside a photo; nothing is selected for you
+- Lists every readable detail one by one, such as exposure, lens, serial number and captions
+- Android hides the location of photos chosen from its gallery; Evir says so and offers its file list, where the location stays
 - Removes only what you pick from JPG, PNG and WebP files, without touching the picture or its quality
 - Captions, previews, embedded videos and the camera maker's own notes are always removed as well, because they can hold
   another copy of the location or date
@@ -30,6 +32,8 @@ leave your device.
 
 ### Everywhere
 
+- Shares finished photos with other apps where the browser allows it. Firefox for Android does not, so Evir shows how to
+  share them with Firefox’s own menu
 - Works offline after the first visit and can be added to the home screen; opening HEIC and saving AVIF need a
   connection the first time they are used
 - Turkish and English, five colour palettes, light and dark themes

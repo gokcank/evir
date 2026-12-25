@@ -29,15 +29,24 @@ function readChunks(bytes: Uint8Array): Chunk[] {
 
 export function readPng(bytes: Uint8Array): RawMetadata {
   const chunks = readChunks(bytes);
-  const raw: RawMetadata = { xmp: [], other: chunks.at(-1)!.end < bytes.length };
+  const raw: RawMetadata = { xmp: [], extras: [] };
   for (const { type, start, end } of chunks) {
     if (type === 'eXIf') raw.exif ??= bytes.subarray(start + 8, end - 4);
     else if (type === 'iTXt' && ascii(bytes, start + 8, 19) === XMP.slice(0, 19)) {
       const language = bytes.indexOf(0, start + 28); // Two texts that are normally empty come before the content.
       raw.xmp.push(bytes.subarray(bytes.indexOf(0, language + 1) + 1, end - 4));
     }
-    else if (!NEEDED.has(type)) raw.other = true;
+    else if (!NEEDED.has(type)) {
+      const data = bytes.subarray(start + 8, end - 4);
+      const split = data.indexOf(0);
+      // The other two text types can be compressed.
+      raw.extras.push(type === 'tEXt' && split > 0
+        ? { kind: 'text', name: ascii(data, 0, split), data: data.subarray(split + 1) }
+        : { kind: 'part', name: type.endsWith('Xt') && split > 0 ? ascii(data, 0, split) : type, data });
+    }
   }
+  const behind = bytes.subarray(chunks.at(-1)!.end);
+  if (behind.length) raw.extras.push({ kind: 'behind', data: behind });
   return raw;
 }
 

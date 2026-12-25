@@ -25,12 +25,13 @@ const withoutPrefix = (body: Uint8Array) => (ascii(body, 0, 6) === 'Exif\0\0' ? 
 
 export function readWebp(bytes: Uint8Array): RawMetadata {
   const { chunks, end } = readChunks(bytes);
-  const raw: RawMetadata = { xmp: [], other: end < bytes.length };
+  const raw: RawMetadata = { xmp: [], extras: [] };
   for (const { type, body } of chunks) {
     if (type === 'EXIF') raw.exif ??= withoutPrefix(body);
     else if (type === 'XMP ') raw.xmp.push(body);
-    else if (!NEEDED.has(type)) raw.other = true;
+    else if (!NEEDED.has(type)) raw.extras.push({ kind: 'part', name: type, data: body });
   }
+  if (end < bytes.length) raw.extras.push({ kind: 'behind', data: bytes.subarray(end) });
   return raw;
 }
 

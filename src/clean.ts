@@ -3,15 +3,17 @@ import { detectType, HEAD_BYTES } from './convert/detect';
 import { TYPE_LABELS, type InputType } from './convert/types';
 import { drawThumbnail } from './files';
 import { formatSize, outputName, wrongExtension } from './format';
-import { translate, type Lang, type MessageKey } from './i18n';
+import { LANGS, translate, type Lang, type MessageKey } from './i18n';
 import { renderIcons } from './icons';
 import { cameraName, formatDate, formatPlace } from './metadata/describe';
+import { listDetails, type Detail } from './metadata/details';
 import {
   CATEGORIES, cleanedFormat, contents, readMetadata, removeParts, type Category, type Metadata, type Remove,
 } from './metadata/metadata';
 import { formatPixels, type Result } from './report';
 import { saveBlob } from './report-view';
 import { initSaveAll } from './save-all';
+import { onlyByHolding, shareOne } from './share';
 
 interface Item {
   file: File;
@@ -21,6 +23,8 @@ interface Item {
   type?: InputType;
   size?: [width: number, height: number];
   metadata?: Metadata | null;
+  /** All that is written inside, for those who want to see every line. */
+  details?: Record<Lang, Detail[]>;
   /** The new file, and what is still inside according to the file itself. */
   result?: Pick<Result, 'blob' | 'format'> & { left: Metadata };
 }
@@ -28,12 +32,18 @@ interface Item {
 const NAMES: Record<Category, MessageKey> = {
   location: 'metaLocation', date: 'metaDate', camera: 'metaCamera', other: 'metaOther',
 };
+const TITLES: Record<Category, MessageKey> = {
+  location: 'partLocation', date: 'partDate', camera: 'partCamera', other: 'partOther',
+};
 const NOTHING: Remove = { location: false, date: false, camera: false, other: false };
+
+const cleanedFile = (file: File, { blob, format }: Pick<Result, 'blob' | 'format'>) =>
+  new File([blob], outputName(file.name, format), { type: blob.type });
 
 /** The tool that shows what is written inside photos and removes what the user picks. */
 export function initClean(
   getLang: () => Lang, openInPhoto: (file: File) => void,
-): { render: () => void; add: (files: Iterable<File>) => void } {
+): { render: () => void; add: (files: Iterable<File>, original?: boolean) => void } {
   const byId = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
   const start = byId('meta-start');
   const work = byId('meta-work');
@@ -48,6 +58,7 @@ export function initClean(
   const plan = byId('meta-plan');
   const hint = byId('meta-hint');
   const changes = byId('meta-changes');
+  const everything = byId('meta-everything');
   const rowTemplate = byId<HTMLTemplateElement>('file-row');
   const boxes = [...document.querySelectorAll<HTMLInputElement>('[data-part]')];
 
@@ -58,7 +69,7 @@ export function initClean(
   let reading = Promise.resolve();
 
   const t = (key: MessageKey, values?: Record<string, string | number>) => translate(getLang(), key, values);
-  const saveAll = initSaveAll(t, { zip: 'meta-save', share: 'meta-share', status: 'meta-status' }, true);
+  const saveAll = initSaveAll(t, { zip: 'meta-save', share: 'meta-share', status: 'meta-status', missing: 'meta-missing' }, 'shareSinglyRow', true);
 
   const usable = () => items.filter(({ state }) => state === 'ready' || state === 'done');
   const holds = (part: Category) => usable().filter(({ metadata }) => contents(metadata!)[part]).length;
@@ -97,6 +108,7 @@ export function initClean(
     purge.disabled = busy || picked.length === 0;
     const settled = items.every(({ state }) => state !== 'reading');
     none.hidden = present.length > 0 || !settled;
+    if (usable().length && items.some(({ metadata }) => metadata?.locationHidden)) none.hidden = true;
     none.textContent = t(usable().length ? 'metaFoundNone' : 'cleanNone');
     const planned = present.length === 0 ? '' : picked.length ? t('willRemove', { list: names(picked) }) : t('nothingPicked');
     if (plan.textContent !== planned) plan.textContent = planned;
@@ -105,6 +117,40 @@ export function initClean(
     const note = remove.other || !hidden ? '' : t(picked.length ? 'extrasGo' : 'otherMayHold');
     if (hint.textContent !== note) hint.textContent = note;
     hint.hidden = !note;
+    byId('meta-hidden').hidden = !items.some(({ metadata }) => metadata?.locationHidden);
+    renderEverything();
+  }
+
+  /** Written once per photo and language, so an open list stays where the reader left it. */
+  function renderEverything(): void {
+    const lang = getLang();
+    const listed = items.filter(({ details }) => details?.[lang].length);
+    byId('meta-details').hidden = listed.length === 0;
+    const key = [lang, items.length, ...listed.map(({ file }) => `${file.name}/${file.size}/${file.lastModified}`)].join();
+    if (everything.dataset.key === key) return;
+    everything.dataset.key = key;
+    everything.replaceChildren(...listed.flatMap(({ file, details }) => {
+      const parts = CATEGORIES.flatMap((part) => {
+        const lines = details![lang].filter((line) => line.part === part);
+        if (lines.length === 0) return [];
+        const heading = document.createElement(items.length > 1 ? 'h4' : 'h3');
+        heading.textContent = t(TITLES[part]);
+        const table = document.createElement('dl');
+        for (const { name, value } of lines) {
+          const line = document.createElement('div');
+          const [term, content] = [document.createElement('dt'), document.createElement('dd')];
+          term.textContent = name;
+          content.textContent = value;
+          line.append(term, content);
+          table.append(line);
+        }
+        return [heading, table];
+      });
+      if (items.length === 1) return parts;
+      const title = document.createElement('h3');
+      title.textContent = file.name;
+      return [title, ...parts];
+    }));
   }
 
   function changeRow(icon: string, content: string, warn = false): HTMLElement {
@@ -168,8 +214,9 @@ export function initClean(
       outcome.textContent = t('reading');
     }
     const elsewhere = part<HTMLButtonElement>('explain');
-    elsewhere.hidden = state !== 'blocked' || inside.length === 0;
-    elsewhere.textContent = t('openInPhoto');
+    const byHand = state === 'done' && items.length > 1 && onlyByHolding(cleanedFile(file, result!));
+    elsewhere.hidden = !byHand && (state !== 'blocked' || inside.length === 0);
+    elsewhere.textContent = t(byHand ? 'share' : 'openInPhoto');
     const remove = part<HTMLButtonElement>('remove');
     remove.setAttribute('aria-label', t('removeFile', { name: file.name }));
     remove.disabled = busy || removed !== null;
@@ -202,6 +249,7 @@ export function initClean(
       if (type) {
         item.type = type;
         item.metadata = readMetadata(bytes, type);
+        item.details = Object.fromEntries(LANGS.map((lang) => [lang, listDetails(bytes, type, lang)])) as Record<Lang, Detail[]>;
         item.state = item.metadata && cleanedFormat(type) ? 'ready' : 'blocked';
       } else {
         item.state = 'failed';
@@ -239,10 +287,16 @@ export function initClean(
     }
   }
 
-  function add(files: Iterable<File>): void {
+  function add(files: Iterable<File>, original = false): void {
     if (busy) return;
     const wasEmpty = items.length === 0;
     if (removed) backToChoice();
+    if (original) {
+      // They are chosen again to see their place, so the copies without it would only be in the way.
+      const blanked = items.filter(({ metadata }) => metadata?.locationHidden);
+      for (const { row } of blanked) row.remove();
+      items = items.filter((item) => !blanked.includes(item));
+    }
     for (const file of files) {
       const row = (rowTemplate.content.cloneNode(true) as DocumentFragment).querySelector<HTMLElement>('.file')!;
       const item: Item = { file, row, state: 'reading' };
@@ -251,7 +305,10 @@ export function initClean(
       row.querySelector('.save')!.addEventListener('click', () => {
         if (item.result) saveBlob(item.result.blob, outputName(file.name, item.result.format));
       });
-      row.querySelector('.explain')!.addEventListener('click', () => openInPhoto(file));
+      row.querySelector('.explain')!.addEventListener('click', () => {
+        if (item.result) shareOne(cleanedFile(file, item.result));
+        else openInPhoto(file);
+      });
       items.push(item);
       list.append(row);
       // One at a time: several full-size photos at once can exhaust a phone's memory.

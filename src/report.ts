@@ -58,6 +58,7 @@ function metadataChanges({ type, metadata: before }: Source, { metadata: after, 
       detail: text ? { text } : undefined, warn: !!after.location,
     });
   }
+  if (!before.location && before.locationHidden && !after.location) changes.push({ icon: 'map-pin-off', key: 'repLocationHidden', detail: 'repLocationHiddenDetail' });
   if (before.date) {
     changes.push({ icon: 'calendar', key: after.date ? 'repDateKept' : keptAll ? 'repDateLost' : 'repDateGone', detail: { text: formatDate(before.date, lang) } });
   }

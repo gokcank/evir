@@ -55,7 +55,7 @@
       <p class="home-drop" data-i18n="homeDrop">Fotoğrafı bu sayfaya bırakırsan Fotoğraf hazırla’da açılır.</p>
       <ul class="trust">
         <li><i data-icon="shield-check"></i><div><strong data-i18n="trustPrivate">Dosyan cihazından çıkmaz</strong><span data-i18n="trustPrivateHint">Hiçbir yere yüklenmez.</span></div></li>
-        <li><i data-icon="wifi-off"></i><div><strong data-i18n="trustOffline">İnternetsiz de çalışır</strong><span data-i18n="trustOfflineHint">İlk açılıştan sonra bağlantı gerekmez.</span></div></li>
+        <li><i data-icon="wifi-off"></i><div><strong data-i18n="trustOffline">İnternetsiz de çalışır</strong><span data-i18n="trustOfflineHint">İlk açılıştan sonra çalışır. HEIC ve AVIF ilk kullanımda internet ister.</span></div></li>
         <li><i data-icon="heart"></i><div><strong data-i18n="trustFree">Ücretsiz ve reklamsız</strong><span data-i18n="trustFreeHint">Kaynak kodu herkese açık.</span></div></li>
       </ul>
       <p class="about-links">
@@ -159,6 +159,7 @@
         <section id="metadata" aria-labelledby="strip-title">
           <label class="switch"><strong id="strip-title" data-i18n="metaRemove">Meta verileri sil</strong><input id="strip" type="checkbox" autocomplete="off" role="switch" aria-describedby="meta-summary" /></label>
           <p id="meta-summary" role="status"></p>
+          <p id="place-hidden" data-i18n="placeHiddenPhoto" hidden>Fotoğrafta konum kayıtlı ama Android onu Evir’e vermedi. Hazırlanan dosyada konum olmaz.</p>
           <p id="whatsapp-place" data-i18n="whatsappPlace" hidden>WhatsApp, fotoğraf olarak gönderdiklerinden konumu genelde siler. Belge olarak gönderirsen konum da gider.</p>
           <a class="link" href="%BASE_URL%meta/" data-page-link="meta" data-i18n="metaPickSome">Tek tek seçmek için Meta Temizle</a>
         </section>
@@ -167,6 +168,7 @@
           <p id="place-stays" hidden><i data-icon="triangle-alert"></i><span data-i18n="placeStays">Konum dosyada kalacak.</span></p>
           <p id="work-status" role="status"></p>
           <p id="all-status" role="status"></p>
+          <p id="all-missing" class="quiet" hidden></p>
           <p id="zip-hint" data-i18n="zipHint" hidden>Bitince hepsini ZIP olarak indirebilirsin.</p>
           <button id="convert" class="cta" type="button"></button>
           <div class="all-actions">
@@ -188,6 +190,10 @@
         <strong data-i18n="pick">Fotoğraf seç</strong>
         <span data-i18n="pickHint">Bir veya birden fazla</span>
       </button>
+      <div class="original">
+        <button class="link" type="button" data-pick-original data-i18n="pickOriginal">Dosyalardan seç</button>
+        <p data-i18n="pickOriginalHint">Android, galeriden seçilen fotoğrafın konumunu gizler. Dosyalardan seçersen konum da görünür.</p>
+      </div>
       <div class="more">
         <div class="privacy">
           <i data-icon="shield-check"></i>
@@ -214,6 +220,17 @@
           <label class="check"><input type="checkbox" autocomplete="off" data-part="other" /><span><span data-i18n="partOther">Diğer ayrıntılar</span><small></small></span><i data-icon="info"></i></label>
         </div>
         <p id="meta-none" role="status" hidden></p>
+        <div id="meta-hidden" class="hidden-place" hidden>
+          <i data-icon="map-pin-off"></i>
+          <div>
+            <p data-i18n="placeHiddenMeta">Fotoğrafta konum kayıtlı ama Android onu Evir’e vermedi. Burada kaydettiğin dosyada konum olmaz, telefondaki asıl fotoğrafta durur.</p>
+            <button class="link" type="button" data-pick-original data-i18n="pickOriginalAgain">Konumu görmek için dosyalardan seç</button>
+          </div>
+        </div>
+        <details id="meta-details" hidden>
+          <summary data-i18n="showEverything">Bütün bilgileri tek tek göster</summary>
+          <div id="meta-everything"></div>
+        </details>
         <div class="actions">
           <p id="meta-plan" role="status"></p>
           <p id="meta-hint" hidden></p>
@@ -227,6 +244,7 @@
         <button id="meta-again" class="link" type="button" data-i18n="changeChoice">Seçimi değiştir</button>
         <div class="actions">
           <p id="meta-status" role="status"></p>
+          <p id="meta-missing" class="quiet" hidden></p>
           <div class="all-actions">
             <button id="meta-share" class="cta stop" type="button" hidden><i data-icon="share-2"></i><span></span></button>
             <button id="meta-save" class="cta" type="button" hidden><i data-icon="download"></i><span></span></button>
@@ -273,10 +291,23 @@
         <p id="report-size"></p>
         <h3 data-i18n="whatChanged">Ne değişti?</h3>
         <ul id="changes" class="changes"></ul>
+        <p id="report-missing" class="quiet" hidden data-i18n="shareMissing">Bu tarayıcı fotoğraf paylaşamıyor. İndirip gönderebilirsin.</p>
         <div class="report-actions">
           <button id="share" class="cta stop" type="button"><i data-icon="share-2"></i><span data-i18n="share">Paylaş</span></button>
           <button id="report-save" class="cta" type="button"><i data-icon="download"></i><span data-i18n="download">İndir</span></button>
         </div>
+      </div>
+    </dialog>
+
+    <dialog id="hold" aria-labelledby="hold-title">
+      <div class="sheet">
+        <div class="sheet-head">
+          <h2 id="hold-title" tabindex="-1" autofocus data-i18n="holdTitle">Fotoğrafa basılı tut</h2>
+          <button id="close-hold" type="button" data-i18n-label="close"><i data-icon="x"></i></button>
+        </div>
+        <p data-i18n="holdHint">Açılan menüden “Resmi paylaş”ı seç. İngilizce menüde adı “Share image”.</p>
+        <img id="hold-picture" alt="" />
+        <p class="quiet" data-i18n="holdSame">Fotoğraf aynen gider, yalnızca dosyanın adı değişir.</p>
       </div>
     </dialog>
 

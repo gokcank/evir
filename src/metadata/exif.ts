@@ -2,6 +2,8 @@ import { join, text, uint32, viewOf, type Bytes } from './bytes';
 
 export interface Metadata {
   location?: { latitude: number; longitude: number } | 'named';
+  /** There was a place, but Android blanked it before handing the photo over. */
+  locationHidden?: boolean;
   /** As cameras write it: `2026:03:12 14:05:00`. */
   date?: string;
   /** Time zone of the date, such as `+03:00`. */
@@ -117,9 +119,13 @@ export function parseExif(tiff: Uint8Array): Metadata {
   const longitude = degrees(gps.get(4), readText(gps.get(3)), 180);
   if (!Number.isNaN(latitude) && !Number.isNaN(longitude)) found.location = { latitude, longitude };
 
+  // Android overwrites the values with zeros and leaves the entries, direction letters included.
+  const blank = (entry?: Entry) => !entry || tiff.subarray(entry.at, entry.at + entry.bytes).every((byte) => byte === 0);
+  if (!found.location && gps.has(2) && gps.has(4) && [1, 2, 3, 4].every((tag) => blank(gps.get(tag)))) found.locationHidden = true;
+
   const unusual = (tag: number) => !KNOWN.has(tag) && !TECHNICAL.has(tag);
   found.settings = [...main.entries.keys(), ...exif.keys()].some(unusual)
-    || (!found.location && [...gps.keys()].some((tag) => tag > 0));
+    || (!found.location && [...gps].some(([tag, entry]) => tag > 0 && !(found.locationHidden && blank(entry))));
   found.other = main.next > 0;
   return found;
 }
@@ -273,7 +279,7 @@ export function selectExif(tiff: Uint8Array, remove: Remove): Bytes | null {
   const camera = remove.camera ? [] : remove.other ? [TAG.make, TAG.model] : CAMERA_TAGS;
   const plain = remove.other ? [] : [...PLAIN_MAIN, ...PLAIN_SETTINGS];
   const allowed = new Set<number>([...dates, ...camera, ...plain]);
-  const keepsPlace = !remove.location && (!remove.other || found.location);
+  const keepsPlace = !remove.location && !found.locationHidden && (!remove.other || found.location);
   const fields = copy(main, (tag) => allowed.has(tag));
   if (found.orientation !== 1) fields.push([TAG.orientation, 3, found.orientation]);
   return writeBlock(
@@ -281,4 +287,33 @@ export function selectExif(tiff: Uint8Array, remove: Remove): Bytes | null {
     copy(exif, (tag) => allowed.has(tag)),
     keepsPlace ? copy(gps, (tag) => !(remove.date && GPS_DATE_TAGS.includes(tag))) : [],
   );
+}
+
+/** One entry as it is stored; `numbers` is empty for text and for data without a meaning of its own. */
+export interface ExifField { place: 'main' | 'exif' | 'gps'; tag: number; type: number; bytes: Uint8Array; numbers: number[] }
+
+/** Every entry that says something about the photo, for people who want to see all of it. */
+export function readFields(tiff: Uint8Array): { fields: ExifField[]; preview: boolean } {
+  const opened = openTiff(tiff);
+  if (!opened) return { fields: [], preview: false };
+  const { view, little, main, exif, gps } = opened;
+  const readers: Record<number, (at: number) => number> = {
+    3: (at) => view.getUint16(at, little), 4: (at) => view.getUint32(at, little),
+    5: (at) => view.getUint32(at, little) / view.getUint32(at + 4, little),
+    8: (at) => view.getInt16(at, little), 9: (at) => view.getInt32(at, little),
+    10: (at) => view.getInt32(at, little) / view.getInt32(at + 4, little),
+    11: (at) => view.getFloat32(at, little), 12: (at) => view.getFloat64(at, little),
+  };
+  const list = (place: ExifField['place'], { entries }: Directory) => [...entries].map(([tag, { type, at, count, bytes }]): ExifField => {
+    const read = type === 1 && count <= 4 ? (from: number) => tiff[from]! : readers[type];
+    const step = TYPE_SIZES[type]!;
+    const numbers = read ? Array.from({ length: Math.min(count, 16) }, (_, i) => read(at + i * step)).filter(Number.isFinite) : [];
+    return { place, tag, type, bytes: tiff.subarray(at, at + bytes), numbers };
+  });
+  const pointers: number[] = [TAG.exif, TAG.gps, TAG.orientation];
+  const fields = [
+    ...[...list('main', main), ...list('exif', exif)].filter(({ tag }) => !TECHNICAL.has(tag) && !pointers.includes(tag)),
+    ...list('gps', gps).filter(({ tag, bytes }) => tag > 0 && bytes.some((byte) => byte !== 0)),
+  ];
+  return { fields, preview: main.next > 0 };
 }

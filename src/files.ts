@@ -82,7 +82,7 @@ export function initFiles(getLang: () => Lang): { render: () => void; add: (file
 
   const report = initReport(t, getLang);
 
-  const saveAll = initSaveAll(t, { zip: 'save-all', share: 'share-all', status: 'all-status' });
+  const saveAll = initSaveAll(t, { zip: 'save-all', share: 'share-all', status: 'all-status', missing: 'all-missing' }, 'shareSingly');
 
   const finished = ({ file, type, animated = false, size, metadata = null, result }: Item): Finished =>
     ({ file, source: { type: type!, animated, size: size!, metadata }, result: result! });
@@ -109,7 +109,7 @@ export function initFiles(getLang: () => Lang): { render: () => void; add: (file
       ['metaLocation', count((found) => found.location)], ['metaDate', count((found) => found.date)],
       ['metaCamera', count(cameraName)], ['metaOther', count((found) => found.settings || found.other)],
     ] as const).filter(([, n]) => n > 0).map(([key, n]) => (items.length === 1 ? t(key) : `${t(key)} (${n})`));
-    return { list: parts.join(', '), location: count((found) => found.location) > 0 };
+    return { list: parts.join(', '), location: count((found) => found.location) > 0, hidden: count((found) => found.locationHidden) > 0 };
   }
 
   function renderRow(item: Item): void {

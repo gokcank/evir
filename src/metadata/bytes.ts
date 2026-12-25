@@ -5,8 +5,11 @@ export interface RawMetadata {
   exif?: Uint8Array;
   xmp: Uint8Array[];
   /** Captions, comments, previews or other data that is not needed to show the picture. */
-  other: boolean;
+  extras: Extra[];
 }
+
+/** `behind` is data after the end of the picture; `part` is anything without a better name. */
+export interface Extra { kind: 'text' | 'iptc' | 'preview' | 'behind' | 'part'; name?: string; data: Uint8Array }
 
 export class FormatError extends Error {}
 

@@ -2,6 +2,8 @@ import { decode, release } from './convert/convert';
 import { formatPercent, formatSize, outputName, sizeChange } from './format';
 import type { Lang, MessageKey } from './i18n';
 import { renderIcons } from './icons';
+import { canShareOne, missingShare, shareOne } from './share';
+import { openWindow } from './windows';
 import { listChanges, type Change, type Result, type Source } from './report';
 
 type Translate = (key: MessageKey, values?: Record<string, string | number>) => string;
@@ -77,8 +79,9 @@ export function initReport(t: Translate, getLang: () => Lang): { open: (item: Fi
     );
     list.replaceChildren(...listChanges(source, result, lang).map(changeRow));
     renderIcons(list);
-    // Not every browser can hand files to other apps.
-    share.hidden = !navigator.canShare?.({ files: [asFile(shown)] });
+    const ready = asFile(shown);
+    share.hidden = !canShareOne(ready);
+    byId('report-missing').hidden = !missingShare([ready], 'shareSingly');
   }
 
   const stage = ({ source, result }: Finished) => (result.framed ? result.size : source.size);
@@ -143,8 +146,7 @@ export function initReport(t: Translate, getLang: () => Lang): { open: (item: Fi
   });
   byId('report-save').addEventListener('click', () => { if (shown) save(shown); });
   share.addEventListener('click', () => {
-    // Closing the share menu without choosing counts as an error; there is nothing to do about it.
-    if (shown) navigator.share({ files: [asFile(shown)] }).catch(() => undefined);
+    if (shown) shareOne(asFile(shown));
   });
 
   return {
@@ -159,8 +161,7 @@ export function initReport(t: Translate, getLang: () => Lang): { open: (item: Fi
       compareError.hidden = true;
       moveTo(50);
       render();
-      dialog.showModal();
-      dialog.scrollTop = 0;
+      openWindow(dialog);
       if (!compare.hidden) void draw(item);
     },
   };

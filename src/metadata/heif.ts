@@ -71,7 +71,7 @@ function readLocations(bytes: Uint8Array, box: Box): Location[] {
 
 export function readHeif(bytes: Uint8Array): RawMetadata {
   const { inside } = readMeta(bytes);
-  const raw: RawMetadata = { xmp: [], other: false };
+  const raw: RawMetadata = { xmp: [], extras: [] };
   const [info, places] = [find(inside, 'iinf'), find(inside, 'iloc')];
   if (!info || !places) throw new FormatError('no item list');
   const locations = readLocations(bytes, places);

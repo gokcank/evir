@@ -1,4 +1,4 @@
-import { ascii, FormatError, join, text, viewOf, type Bytes, type RawMetadata } from './bytes';
+import { ascii, FormatError, join, text, viewOf, type Bytes, type Extra, type RawMetadata } from './bytes';
 
 const EXIF = 'Exif\0\0';
 const XMP = 'http://ns.adobe.com/xap/1.0/\0';
@@ -51,15 +51,26 @@ function isNeeded(bytes: Uint8Array, { marker, body, end }: Segment): boolean {
   return marker === 0xee && ascii(bytes, body, 5) === 'Adobe';
 }
 
+function describe(bytes: Uint8Array, { marker, body, end }: Segment): Extra {
+  const data = bytes.subarray(body, end);
+  if (marker === 0xfe) return { kind: 'text', data };
+  if (marker === 0xe0) return { kind: 'preview', data };
+  if (marker === 0xed) return { kind: 'iptc', name: 'APP13', data };
+  // These parts start with their name.
+  return { kind: 'part', name: /^[\w .:/-]{2,}/.exec(ascii(data, 0, 28))?.[0] ?? `APP${marker - 0xe0}`, data };
+}
+
 export function readJpeg(bytes: Uint8Array): RawMetadata {
   const { segments, end } = readSegments(bytes);
-  const raw: RawMetadata = { xmp: [], other: end < bytes.length && bytes.subarray(end).some((byte) => byte !== 0) };
+  const raw: RawMetadata = { xmp: [], extras: [] };
   for (const segment of segments) {
     const { marker, body } = segment;
     if (marker === 0xe1 && ascii(bytes, body, 6) === EXIF) raw.exif ??= bytes.subarray(body + 6, segment.end);
     else if (marker === 0xe1 && ascii(bytes, body, XMP.length) === XMP) raw.xmp.push(bytes.subarray(body + XMP.length, segment.end));
-    else if (!isNeeded(bytes, segment)) raw.other = true;
+    else if (!isNeeded(bytes, segment)) raw.extras.push(describe(bytes, segment));
   }
+  const behind = bytes.subarray(end);
+  if (behind.some((byte) => byte !== 0)) raw.extras.push({ kind: 'behind', data: behind });
   return raw;
 }
 

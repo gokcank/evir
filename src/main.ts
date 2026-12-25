@@ -9,6 +9,7 @@ import { renderIcons } from './icons';
 import { currentPage, initPages } from './pages';
 import { initPick } from './pick';
 import { initOffline } from './offline';
+import { initShare } from './share';
 import {
   langFromBrowser, parseSettings, pickPalette, resolveTheme, STORAGE_KEY,
   type Mode, type Palette, type Settings,
@@ -43,9 +44,9 @@ const clean = initClean(() => settings.lang, (file) => {
   pages.open('photo');
   files.add([file]);
 });
-initPick((chosen, dropped) => {
-  if (currentPage() === 'meta') return clean.add(chosen);
-  if (dropped) pages.open('photo');
+initPick((chosen, origin) => {
+  if (currentPage() === 'meta') return clean.add(chosen, origin === 'original');
+  if (origin === 'dropped') pages.open('photo');
   files.add(chosen);
 });
 
@@ -81,6 +82,7 @@ function update(next: Settings): void {
 }
 
 renderIcons(document);
+initShare();
 render();
 systemDark.addEventListener('change', render);
 

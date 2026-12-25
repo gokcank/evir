@@ -15,6 +15,8 @@ export interface Inside {
   /** Empty when nothing was found. */
   list: string;
   location: boolean;
+  /** Android kept the place of at least one photo to itself. */
+  hidden: boolean;
 }
 
 type Size = [width: number, height: number];
@@ -93,9 +95,9 @@ export function initTarget(t: Translate, getLang: () => Lang, onChange: () => vo
       .filter(([, n]) => n > 0).map(([level, n]) => t(PRINT_COUNTS[level], { n })).join(' · ');
   }
 
-  function metadataText({ list }: Inside): string {
+  function metadataText({ list, hidden }: Inside): string {
     if (strip.checked) return t('metaAllGoes');
-    return list ? t('metaStays', { list }) : t('metaFoundNone');
+    return list ? t('metaStays', { list }) : hidden ? '' : t('metaFoundNone');
   }
 
   function render(locked: boolean, photos: number, pending: boolean, inside: Inside, sizes: Size[]): void {
@@ -108,6 +110,7 @@ export function initTarget(t: Translate, getLang: () => Lang, onChange: () => vo
     if (summary.textContent !== metadataText(inside)) summary.textContent = metadataText(inside);
     summary.classList.toggle('warn', stays);
     byId('whatsapp-place').hidden = !stays || mode() !== 'fit' || goal !== 'whatsapp';
+    byId('place-hidden').hidden = !inside.hidden;
     byId('place-stays').hidden = !stays || !pending;
     toggle.textContent = t(byFormat ? 'chooseGoal' : 'chooseFormat');
     for (const input of goals.querySelectorAll<HTMLInputElement>('[name="goal"]')) input.checked = input.value === goal;

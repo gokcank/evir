@@ -1,21 +1,18 @@
 import type { InputType, OutputFormat } from '../convert/types';
-import { FormatError, type Bytes, type RawMetadata } from './bytes';
+import { FormatError, type Bytes } from './bytes';
 import { adaptExif, buildExif, parseExif, selectExif, type Kept, type Metadata, type Remove } from './exif';
-import { addToAvif, readHeif } from './heif';
-import { readJpeg, rewriteJpeg } from './jpeg';
-import { readPng, rewritePng } from './png';
-import { readWebp, rewriteWebp } from './webp';
+import { addToAvif } from './heif';
+import { rewriteJpeg } from './jpeg';
+import { rewritePng } from './png';
+import { readRaw } from './readers';
+import { rewriteWebp } from './webp';
 
 export type { Metadata, Remove } from './exif';
-
-const READERS: Partial<Record<InputType, (bytes: Uint8Array) => RawMetadata>> = {
-  jpeg: readJpeg, png: readPng, webp: readWebp, heic: readHeif, avif: readHeif,
-};
 
 /** Null when this kind of file cannot be read, so nothing can be said about it. */
 export function readMetadata(bytes: Uint8Array, type: InputType): Metadata | null {
   try {
-    const raw = READERS[type]?.(bytes);
+    const raw = readRaw(bytes, type);
     if (!raw) return null;
     const found = parseExif(raw.exif ?? new Uint8Array());
     for (const xmp of raw.xmp) {
@@ -25,7 +22,7 @@ export function readMetadata(bytes: Uint8Array, type: InputType): Metadata | nul
         found.other = true;
       }
     }
-    found.other ||= raw.other;
+    found.other ||= raw.extras.length > 0;
     return found;
   } catch {
     return null;
@@ -66,7 +63,7 @@ export function removeParts(bytes: Bytes, type: InputType, remove: Remove): Byte
   const rewrite = REWRITERS[type]?.[1];
   if (!found || !rewrite) throw new FormatError('cannot be read');
   if (!Object.values(contents(found)).some(Boolean)) return bytes;
-  const { exif } = READERS[type]!(bytes);
+  const { exif } = readRaw(bytes, type)!;
   const cleaned = rewrite(bytes, exif ? selectExif(exif, remove) : null);
   // The promise is checked on the new file itself.
   const left = readMetadata(cleaned, type);
@@ -111,7 +108,7 @@ export function detailsToCarry(
   const basic: Carried = { exif: buildExif(mainDetails(found)), xmp: null };
   const last = [basic, nothing];
   try {
-    const raw = READERS[type]!(bytes);
+    const raw = readRaw(bytes, type)!;
     const exif = raw.exif ? adaptExif(raw.exif, size) : null;
     const xmp = adaptXmp(raw.xmp);
     const fits = (carried: Carried) => carriedSize(carried) <= maxBytes * MAX_SHARE
