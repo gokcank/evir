@@ -1,5 +1,5 @@
 /** Every tool has its own address below the site's base; index.html reads the same names before first paint. */
-export const PAGES = { home: '', photo: 'foto/', meta: 'meta/' } as const;
+export const PAGES = { home: '', tools: 'foto/', convert: 'donustur/', meta: 'meta/', crop: 'kirp/' } as const;
 export type Page = keyof typeof PAGES;
 
 const BASE = import.meta.env.BASE_URL;
@@ -43,9 +43,10 @@ export function initPages(onChange: () => void): { open: (page: Page) => void } 
       if (event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
       event.preventDefault();
       const page = link.dataset.pageLink as Page;
-      // Going back keeps the phone's own back button from returning to the tool that was just left.
-      // After moving from one tool to the other, one step back would not be home.
-      if (page === 'home' && (history.state as { from?: Page } | null)?.from === 'home') history.back();
+      // The arrow at the top leads up, and to where people came from when that was a page above. Going back for that keeps
+      // the phone's own back button from returning to the tool that was just left.
+      const from = (history.state as { from?: Page } | null)?.from;
+      if (link.matches('.back') && (from === page || from === 'home')) history.back();
       else open(page);
     });
   }

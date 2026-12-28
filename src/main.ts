@@ -3,6 +3,7 @@ import '@fontsource-variable/dm-sans';
 import './palettes.css';
 import './style.css';
 import { initClean } from './clean';
+import { initCrop } from './crop-view';
 import { initFiles } from './files';
 import { messages, type MessageKey } from './i18n';
 import { renderIcons } from './icons';
@@ -10,6 +11,7 @@ import { currentPage, initPages } from './pages';
 import { initPick } from './pick';
 import { initOffline } from './offline';
 import { initShare } from './share';
+import { store } from './stored';
 import {
   langFromBrowser, parseSettings, pickPalette, resolveTheme, STORAGE_KEY,
   type Mode, type Palette, type Settings,
@@ -41,13 +43,27 @@ let settings: Settings = parseSettings(load(), langFromBrowser(navigator.languag
 
 const pages = initPages(() => render());
 const files = initFiles(() => settings.lang);
-const clean = initClean(() => settings.lang, (file) => {
-  pages.open('photo');
-  files.add([file]);
+const clean = initClean(() => settings.lang, (photos) => {
+  pages.open('convert');
+  files.carry(photos);
 });
-initPick((chosen, origin) => {
+byId('to-clean').addEventListener('click', () => clean.carry(files.photos()));
+const crop = initCrop(() => settings.lang, {
+  convert(file) {
+    pages.open('convert');
+    files.carry([file]);
+  },
+  clean(file) {
+    pages.open('meta');
+    clean.carry([file]);
+  },
+});
+initPick((picked, origin) => {
+  const chosen = [...picked];
+  store(chosen);
   if (currentPage() === 'meta') return clean.add(chosen, origin === 'original');
-  if (origin === 'dropped') pages.open('photo');
+  if (currentPage() === 'crop') return crop.open(chosen);
+  if (origin === 'dropped') pages.open('convert');
   files.add(chosen);
 });
 
@@ -57,7 +73,7 @@ function render(): void {
   root.lang = settings.lang;
   root.dataset.palette = settings.palette;
   root.dataset.theme = theme;
-  document.title = { home: text.title, photo: text.titlePhoto, meta: text.titleMeta }[currentPage()];
+  document.title = { home: text.title, tools: text.titleTools, convert: text.titleConvert, meta: text.titleMeta, crop: text.titleCrop }[currentPage()];
   document.querySelector<HTMLMetaElement>('meta[name="theme-color"]')!.content = getComputedStyle(root).getPropertyValue('--bg').trim();
   for (const el of document.querySelectorAll<HTMLElement>('[data-i18n]')) {
     el.textContent = text[el.dataset.i18n as MessageKey];
@@ -74,6 +90,7 @@ function render(): void {
   }
   files.render();
   clean.render();
+  crop.render();
 }
 
 function update(next: Settings): void {

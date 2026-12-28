@@ -1,6 +1,6 @@
 import type { InputType, OutputFormat } from '../convert/types';
 import { FormatError, type Bytes } from './bytes';
-import { adaptExif, buildExif, parseExif, selectExif, type Kept, type Metadata, type Remove } from './exif';
+import { adaptExif, buildExif, croppedExif, parseExif, selectExif, type Kept, type Metadata, type Remove } from './exif';
 import { addToAvif } from './heif';
 import { rewriteJpeg } from './jpeg';
 import { rewritePng } from './png';
@@ -116,6 +116,26 @@ export function detailsToCarry(
     return [...[{ exif: exif ?? basic.exif, xmp }, { exif: exif ?? basic.exif, xmp: null }].filter(fits), ...last];
   } catch {
     return last;
+  }
+}
+
+/** Would show or describe parts that were cut off: hidden previews, depth pictures, marked faces and the shape of a panorama. */
+const SHOWS_WHOLE = /x[am]pGImg|Thumbnails|\/9j\/|GImage:|GDepth:|mwg-rs:|MPReg:|GPano:/;
+
+/** What goes along when only a part of the picture stays. `trimmed` tells that something had to be left out for that reason. */
+export function detailsForCrop(
+  bytes: Uint8Array, type: InputType, found: Metadata | null, size: [number, number],
+): Carried & { trimmed: boolean } {
+  if (!found) return { exif: null, xmp: null, trimmed: false };
+  const basic = buildExif(mainDetails(found));
+  try {
+    const raw = readRaw(bytes, type)!;
+    const { exif, trimmed } = raw.exif ? croppedExif(raw.exif, size) : { exif: null, trimmed: false };
+    const xmp = adaptXmp(raw.xmp);
+    const goes = !!xmp && xmp.length <= MAX_PART && !SHOWS_WHOLE.test(new TextDecoder().decode(xmp));
+    return { exif: exif && exif.length <= MAX_PART ? exif : basic, xmp: goes ? xmp : null, trimmed };
+  } catch {
+    return { exif: basic, xmp: null, trimmed: false };
   }
 }
 

@@ -1,3 +1,4 @@
+import type { Area } from '../crop';
 import type { Placement } from '../frame';
 import { decodeHeic, encodeWithEngine } from './engine';
 import { fit, sizeWithin, type Fitted, type Limits } from './fit';
@@ -178,6 +179,19 @@ export function addSpace(source: HTMLCanvasElement, { canvas: [width, height], p
   context.drawImage(base, photo.x, photo.y, photo.width, photo.height);
   if (base !== source) release(base);
   return framed;
+}
+
+/** Copies one part of the photo, after turning it by quarters to the right. Every pixel stays exactly as it was. */
+export function cutOut(source: HTMLCanvasElement, { x, y, w, h }: Area, turns: number): HTMLCanvasElement {
+  const [part, context] = createCanvas(w, h);
+  const { width, height } = source;
+  context.imageSmoothingEnabled = false;
+  if (turns === 1) context.setTransform(0, 1, -1, 0, height - x, -y);
+  else if (turns === 2) context.setTransform(-1, 0, 0, -1, width - x, height - y);
+  else if (turns === 3) context.setTransform(0, -1, 1, 0, -x, width - y);
+  else context.setTransform(1, 0, 0, 1, -x, -y);
+  context.drawImage(source, 0, 0);
+  return part;
 }
 
 /** Saves a JPG that stays within the limits. */

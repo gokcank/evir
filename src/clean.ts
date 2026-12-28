@@ -1,3 +1,4 @@
+import { rememberSource, sortArrivals } from './carry';
 import { decode, release } from './convert/convert';
 import { detectType, HEAD_BYTES } from './convert/detect';
 import { TYPE_LABELS, type InputType } from './convert/types';
@@ -14,6 +15,7 @@ import { formatPixels, type Result } from './report';
 import { saveBlob } from './report-view';
 import { initSaveAll } from './save-all';
 import { onlyByHolding, shareOne } from './share';
+import { stored } from './stored';
 
 interface Item {
   file: File;
@@ -31,7 +33,7 @@ interface Item {
   result?: Pick<Result, 'blob' | 'format'> & { left: Metadata };
 }
 
-const NAMES: Record<Category, MessageKey> = {
+export const NAMES: Record<Category, MessageKey> = {
   location: 'metaLocation', date: 'metaDate', camera: 'metaCamera', other: 'metaOther',
 };
 const TITLES: Record<Category, MessageKey> = {
@@ -39,13 +41,24 @@ const TITLES: Record<Category, MessageKey> = {
 };
 const NOTHING: Remove = { location: false, date: false, camera: false, other: false };
 
-const cleanedFile = (file: File, { blob, format }: Pick<Result, 'blob' | 'format'>) =>
-  new File([blob], outputName(file.name, format), { type: blob.type });
+const cleanedFiles = new WeakMap<Blob, File>();
+
+/** Always the same file for one result, so opening it twice in another tool changes nothing there. */
+function cleanedFile(file: File, { blob, format }: Pick<Result, 'blob' | 'format'>): File {
+  const made = cleanedFiles.get(blob) ?? rememberSource(new File([blob], outputName(file.name, format), { type: blob.type }), file);
+  cleanedFiles.set(blob, made);
+  return made;
+}
 
 /** The tool that shows what is written inside photos and removes what the user picks. */
 export function initClean(
-  getLang: () => Lang, openInPhoto: (file: File) => void,
-): { render: () => void; add: (files: Iterable<File>, original?: boolean) => void } {
+  getLang: () => Lang, openInConvert: (files: File[]) => void,
+): {
+  render: () => void;
+  add: (files: Iterable<File>, original?: boolean) => void;
+  /** Takes photos over from another tool. */
+  carry: (files: readonly File[]) => void;
+} {
   const byId = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
   const start = byId('meta-start');
   const work = byId('meta-work');
@@ -189,7 +202,7 @@ export function initClean(
     changes.replaceChildren(...rows);
     renderIcons(changes);
     byId('meta-done-title').textContent = t(done.length ? 'cleaned' : 'cleanFailedAll');
-    byId('meta-original').hidden = done.length === 0;
+    byId('meta-original').hidden = byId('meta-convert').hidden = done.length === 0;
   }
 
   function renderRow({ file, row, state, type, size, metadata, result }: Item): void {
@@ -223,7 +236,7 @@ export function initClean(
     const elsewhere = part<HTMLButtonElement>('explain');
     const byHand = state === 'done' && items.length > 1 && onlyByHolding(cleanedFile(file, result!));
     elsewhere.hidden = !byHand && (state !== 'blocked' || inside.length === 0);
-    elsewhere.textContent = t(byHand ? 'share' : 'openInPhoto');
+    elsewhere.textContent = t(byHand ? 'share' : 'openInConvert');
     const remove = part<HTMLButtonElement>('remove');
     remove.setAttribute('aria-label', t('removeFile', { name: file.name }));
     remove.disabled = busy || removed !== null;
@@ -251,7 +264,7 @@ export function initClean(
   async function read(item: Item): Promise<void> {
     if (!items.includes(item)) return;
     try {
-      const bytes = new Uint8Array(await item.file.arrayBuffer());
+      const bytes = new Uint8Array(await (await stored(item.file)).arrayBuffer());
       const type = detectType(bytes.subarray(0, HEAD_BYTES))?.type;
       if (type) {
         item.type = type;
@@ -268,7 +281,7 @@ export function initClean(
     if (!item.type) return;
     try {
       // Only for the small picture in the list; the details can be removed without it.
-      const picture = await decode(item.file, item.type);
+      const picture = await decode(await stored(item.file), item.type);
       item.size = [picture.width, picture.height];
       drawThumbnail(item.row.querySelector('canvas')!, picture);
       release(picture);
@@ -294,6 +307,26 @@ export function initClean(
     }
   }
 
+  function queueReading(item: Item): void {
+    // One at a time: several full-size photos at once can exhaust a phone's memory.
+    reading = reading.then(() => read(item));
+  }
+
+  function newItem(file: File, original: boolean): Item {
+    const row = (rowTemplate.content.cloneNode(true) as DocumentFragment).querySelector<HTMLElement>('.file')!;
+    const item: Item = { file, row, original, state: 'reading' };
+    renderIcons(row);
+    row.querySelector('.remove')!.addEventListener('click', () => remove(item));
+    row.querySelector('.save')!.addEventListener('click', () => {
+      if (item.result) saveBlob(item.result.blob, outputName(file.name, item.result.format));
+    });
+    row.querySelector('.explain')!.addEventListener('click', () => {
+      if (item.result) shareOne(cleanedFile(file, item.result));
+      else openInConvert([file]);
+    });
+    return item;
+  }
+
   function add(files: Iterable<File>, original = false): void {
     if (busy) return;
     const wasEmpty = items.length === 0;
@@ -305,27 +338,31 @@ export function initClean(
       items = items.filter((item) => !blanked.includes(item));
     }
     for (const file of files) {
-      const row = (rowTemplate.content.cloneNode(true) as DocumentFragment).querySelector<HTMLElement>('.file')!;
-      const item: Item = { file, row, original, state: 'reading' };
-      renderIcons(row);
-      row.querySelector('.remove')!.addEventListener('click', () => remove(item));
-      row.querySelector('.save')!.addEventListener('click', () => {
-        if (item.result) saveBlob(item.result.blob, outputName(file.name, item.result.format));
-      });
-      row.querySelector('.explain')!.addEventListener('click', () => {
-        if (item.result) shareOne(cleanedFile(file, item.result));
-        else openInPhoto(file);
-      });
+      const item = newItem(file, original);
       items.push(item);
-      list.append(row);
-      // One at a time: several full-size photos at once can exhaust a phone's memory.
-      reading = reading.then(() => read(item));
+      list.append(item.row);
+      queueReading(item);
     }
     render();
     if (wasEmpty && items.length > 0) {
       scrollTo(0, 0);
       title.focus({ preventScroll: true });
     }
+  }
+
+  function carry(files: readonly File[]): void {
+    if (busy) return;
+    const { fresh, newer } = sortArrivals(items.map(({ file }) => file), files);
+    if (removed) backToChoice();
+    items = items.map((item) => {
+      const file = newer.get(item.file);
+      if (!file) return item;
+      const next = newItem(file, item.original);
+      item.row.replaceWith(next.row);
+      queueReading(next);
+      return next;
+    });
+    add(fresh);
   }
 
   async function removeChosen(): Promise<void> {
@@ -335,7 +372,7 @@ export function initClean(
     for (const item of items) {
       if (item.state !== 'ready') continue;
       try {
-        const cleaned = removeParts(new Uint8Array(await item.file.arrayBuffer()), item.type!, wanted);
+        const cleaned = removeParts(new Uint8Array(await (await stored(item.file)).arrayBuffer()), item.type!, wanted);
         const format = cleanedFormat(item.type!)!;
         const blob = new Blob([cleaned], { type: `image/${item.type}` });
         item.result = { blob, format, left: readMetadata(cleaned, item.type!)! };
@@ -365,5 +402,9 @@ export function initClean(
     title.focus({ preventScroll: true });
   });
 
-  return { render, add };
+  byId('meta-convert').addEventListener('click', () => {
+    openInConvert(items.flatMap(({ state, file, result }) => (state === 'done' ? [cleanedFile(file, result!)] : [])));
+  });
+
+  return { render, add, carry };
 }

@@ -3,6 +3,7 @@ import { formatPercent, formatSize, outputName, sizeChange } from './format';
 import type { Lang, MessageKey } from './i18n';
 import { renderIcons } from './icons';
 import { canShareOne, missingShare, shareOne } from './share';
+import { stored } from './stored';
 import { openWindow } from './windows';
 import { listChanges, type Change, type Result, type Source } from './report';
 
@@ -37,6 +38,22 @@ export const save = ({ file, result }: Finished) => saveBlob(result.blob, output
 const asFile = ({ file, result }: Finished) =>
   new File([result.blob], outputName(file.name, result.format), { type: result.blob.type });
 
+export function changeRow({ icon, key, values, detail, warn }: Change, t: Translate): HTMLElement {
+  const row = document.createElement('li');
+  row.classList.toggle('warn', !!warn);
+  const mark = document.createElement('i');
+  mark.dataset.icon = icon;
+  const text = document.createElement('div');
+  text.append(t(key, values));
+  if (detail) {
+    const small = document.createElement('span');
+    small.textContent = typeof detail === 'string' ? t(detail, values) : detail.text;
+    text.append(small);
+  }
+  row.append(mark, text);
+  return row;
+}
+
 const RESULT_TYPES = { jpg: 'jpeg', png: 'png', webp: 'webp', avif: 'avif' } as const;
 
 export function initReport(t: Translate, getLang: () => Lang): { open: (item: Finished, title: string) => void; render: () => void } {
@@ -52,22 +69,6 @@ export function initReport(t: Translate, getLang: () => Lang): { open: (item: Fi
   let shown: Finished | null = null;
   let title = '';
 
-  function changeRow({ icon, key, values, detail, warn }: Change): HTMLElement {
-    const row = document.createElement('li');
-    row.classList.toggle('warn', !!warn);
-    const mark = document.createElement('i');
-    mark.dataset.icon = icon;
-    const text = document.createElement('div');
-    text.append(t(key, values));
-    if (detail) {
-      const small = document.createElement('span');
-      small.textContent = typeof detail === 'string' ? t(detail, values) : detail.text;
-      text.append(small);
-    }
-    row.append(mark, text);
-    return row;
-  }
-
   function render(): void {
     if (!shown) return;
     const lang = getLang();
@@ -77,7 +78,7 @@ export function initReport(t: Translate, getLang: () => Lang): { open: (item: Fi
     byId('report-size').replaceChildren(
       `${formatSize(file.size, lang)} → ${formatSize(result.blob.size, lang)}`, changeBadge(file.size, result.blob.size, t, lang),
     );
-    list.replaceChildren(...listChanges(source, result, lang).map(changeRow));
+    list.replaceChildren(...listChanges(source, result, lang).map((change) => changeRow(change, t)));
     renderIcons(list);
     const ready = asFile(shown);
     share.hidden = !canShareOne(ready);
@@ -91,7 +92,7 @@ export function initReport(t: Translate, getLang: () => Lang): { open: (item: Fi
     const pictures = [[before, item.file, item.source.type], [after, item.result.blob, RESULT_TYPES[item.result.format]]] as const;
     try {
       for (const [target, blob, type] of pictures) {
-        const picture = await decode(blob, type);
+        const picture = await decode(await stored(blob), type);
         if (shown === item) {
           const { framed } = item.result;
           const [stageWidth, stageHeight] = stage(item);

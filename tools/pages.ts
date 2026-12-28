@@ -6,8 +6,10 @@ import { messages } from '../src/i18n';
 
 /** GitHub Pages needs a file at every address, so each tool gets a copy of the page with its own title. */
 const COPIES = {
-  foto: { title: messages.tr.titlePhoto, description: messages.tr.photoLead },
+  foto: { title: messages.tr.titleTools, description: messages.tr.photoToolsHint },
+  donustur: { title: messages.tr.titleConvert, description: messages.tr.convertLead },
   meta: { title: messages.tr.titleMeta, description: messages.tr.metaToolHint },
+  kirp: { title: messages.tr.titleCrop, description: messages.tr.cropToolHint },
 };
 
 function swap(html: string, pattern: RegExp, text: string): string {

@@ -1,3 +1,4 @@
+import { sortArrivals } from './carry';
 import { decode, release } from './convert/convert';
 import { detectType, HEAD_BYTES } from './convert/detect';
 import { ConvertError, TYPE_LABELS, type ErrorCode, type InputType } from './convert/types';
@@ -12,6 +13,7 @@ import { prepare } from './prepare';
 import { formatPixels, type Result } from './report';
 import { changeBadge, initReport, save, type Finished } from './report-view';
 import { initSaveAll } from './save-all';
+import { stored } from './stored';
 import { initTarget, type Inside } from './target';
 
 type State = 'reading' | 'ready' | 'waiting' | 'converting' | 'done' | 'failed';
@@ -28,7 +30,7 @@ interface Item {
   result?: Result;
 }
 
-const ERRORS: Record<ErrorCode, MessageKey> = {
+export const ERRORS: Record<ErrorCode, MessageKey> = {
   unknown: 'errUnknown', damaged: 'errDamaged', tooLarge: 'errTooLarge', cannotFit: 'errCannotFit',
   engine: 'errEngine',
 };
@@ -39,7 +41,7 @@ const dependsOnTarget = (error?: ErrorCode) => error === 'cannotFit';
 /** Text in a photographed document is hard to read below this. */
 const SMALL_SIDE = 800;
 
-const errorCode = (error: unknown): ErrorCode => (error instanceof ConvertError ? error.code : 'damaged');
+export const errorCode = (error: unknown): ErrorCode => (error instanceof ConvertError ? error.code : 'damaged');
 
 export function drawThumbnail(target: HTMLCanvasElement, picture: HTMLCanvasElement): void {
   const side = Math.min(picture.width, picture.height);
@@ -52,7 +54,13 @@ export function drawThumbnail(target: HTMLCanvasElement, picture: HTMLCanvasElem
 }
 
 /** The tool that makes photos ready for where they are going. */
-export function initFiles(getLang: () => Lang): { render: () => void; add: (files: Iterable<File>) => void } {
+export function initFiles(getLang: () => Lang): {
+  render: () => void;
+  add: (files: Iterable<File>) => void;
+  /** Takes photos over from another tool. */
+  carry: (files: readonly File[]) => void;
+  photos: () => File[];
+} {
   const byId = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
   const start = byId('start');
   const work = byId('work');
@@ -215,13 +223,13 @@ export function initFiles(getLang: () => Lang): { render: () => void; add: (file
   async function read(item: Item): Promise<void> {
     if (!items.includes(item)) return;
     try {
-      const bytes = new Uint8Array(await item.file.arrayBuffer());
+      const bytes = new Uint8Array(await (await stored(item.file)).arrayBuffer());
       const found = detectType(bytes.subarray(0, HEAD_BYTES));
       if (!found) throw new ConvertError(item.file.size === 0 ? 'damaged' : 'unknown');
       item.type = found.type;
       item.animated = found.animated;
       item.metadata = readMetadata(bytes, found.type);
-      const picture = await decode(item.file, found.type);
+      const picture = await decode(await stored(item.file), found.type);
       item.size = [picture.width, picture.height];
       drawThumbnail(item.row.querySelector('canvas')!, picture);
       release(picture);
@@ -239,20 +247,25 @@ export function initFiles(getLang: () => Lang): { render: () => void; add: (file
     reading = reading.then(() => read(item));
   }
 
+  function newItem(file: File): Item {
+    const row = (rowTemplate.content.cloneNode(true) as DocumentFragment).querySelector<HTMLElement>('.file')!;
+    const item: Item = { file, row, state: 'reading' };
+    renderIcons(row);
+    row.querySelector('.remove')!.addEventListener('click', () => remove(item));
+    row.querySelector('.save')!.addEventListener('click', () => {
+      if (item.result) save(finished(item));
+      else { queueReading(item); render(); }
+    });
+    row.querySelector('.explain')!.addEventListener('click', () => openReport(item));
+    return item;
+  }
+
   function add(files: Iterable<File>): void {
     const wasEmpty = items.length === 0;
     for (const file of files) {
-      const row = (rowTemplate.content.cloneNode(true) as DocumentFragment).querySelector<HTMLElement>('.file')!;
-      const item: Item = { file, row, state: 'reading' };
-      renderIcons(row);
-      row.querySelector('.remove')!.addEventListener('click', () => remove(item));
-      row.querySelector('.save')!.addEventListener('click', () => {
-        if (item.result) save(finished(item));
-        else { queueReading(item); render(); }
-      });
-      row.querySelector('.explain')!.addEventListener('click', () => openReport(item));
+      const item = newItem(file);
       items.push(item);
-      list.append(row);
+      list.append(item.row);
       queueReading(item);
     }
     render();
@@ -260,6 +273,21 @@ export function initFiles(getLang: () => Lang): { render: () => void; add: (file
       scrollTo(0, 0);
       title.focus({ preventScroll: true });
     }
+  }
+
+  function carry(files: readonly File[]): void {
+    const { fresh, newer } = sortArrivals(items.map(({ file }) => file), files);
+    // What is being prepared from the earlier version is no longer wanted.
+    if (newer.size > 0) run?.stop.abort();
+    items = items.map((item) => {
+      const file = newer.get(item.file);
+      if (!file) return item;
+      const next = newItem(file);
+      item.row.replaceWith(next.row);
+      queueReading(next);
+      return next;
+    });
+    add(fresh);
   }
 
   function remove(item: Item): void {
@@ -311,5 +339,8 @@ export function initFiles(getLang: () => Lang): { render: () => void; add: (file
     else void convertAll();
   });
 
-  return { render, add };
+  // Files that are no photos at all are of no use anywhere.
+  const photos = () => items.filter(({ state, type }) => state !== 'failed' || type).map(({ file }) => file);
+
+  return { render, add, carry, photos };
 }

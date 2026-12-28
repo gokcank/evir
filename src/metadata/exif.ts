@@ -164,6 +164,28 @@ export function adaptExif(tiff: Uint8Array, [width, height]: [number, number]): 
   return copy.slice(0, Math.max(...inUse.map(({ to }) => to)));
 }
 
+/** Where a preview that is not a JPG would be. */
+const STRIPS = 0x0111;
+/** How a JPG goes on after its first byte, which some cameras change in the previews they hide. */
+const JPEG_GOES_ON = [0xdb, 0xe0, 0xe1, 0xc0, 0xc4];
+
+/**
+ * The block for a photo that lost a part of its picture. Camera makers hide more previews in blocks of their own, and those
+ * would still show what was cut off. When there may be one, only the entries known to be harmless are copied.
+ */
+export function croppedExif(tiff: Uint8Array, size: [number, number]): { exif: Bytes | null; trimmed: boolean } {
+  const showsPicture = (bytes: Uint8Array) =>
+    bytes.some((byte, i) => byte === 0xd8 && bytes[i + 1] === 0xff && JPEG_GOES_ON.includes(bytes[i + 2]!));
+  const exif = adaptExif(tiff, size);
+  if (!exif) return { exif, trimmed: false };
+  const opened = openTiff(tiff)!;
+  const strips = opened.main.next > 0 && opened.directory(opened.main.next).entries.has(STRIPS);
+  if (!strips && !showsPicture(exif)) return { exif, trimmed: false };
+  const plain = selectExif(tiff, { location: false, date: false, camera: false, other: false });
+  const adapted = plain && adaptExif(plain, size);
+  return { exif: adapted && !showsPicture(adapted) ? adapted : null, trimmed: true };
+}
+
 type Field = [tag: number, type: number, value: Uint8Array | number];
 
 /** Puts the three lists into one block; null when all of them are empty. */
