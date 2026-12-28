@@ -23,7 +23,7 @@ leave your device.
 
 - Shows the location, date, phone or camera model and other details inside a photo; nothing is selected for you
 - Lists every readable detail one by one, such as exposure, lens, serial number and captions
-- Android hides the location of photos chosen from its gallery; Evir says so and offers its file list, where the location stays
+- Android can hide the location of the photos you choose; Evir says so and offers the file list, which keeps it on some phones
 - Removes only what you pick from JPG, PNG and WebP files, without touching the picture or its quality
 - Captions, previews, embedded videos and the camera maker's own notes are always removed as well, because they can hold
   another copy of the location or date

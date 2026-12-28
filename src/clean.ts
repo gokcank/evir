@@ -18,6 +18,8 @@ import { onlyByHolding, shareOne } from './share';
 interface Item {
   file: File;
   row: HTMLElement;
+  /** Came through Android's file list. */
+  original: boolean;
   /** `blocked` files open, but nothing can be removed from them here. */
   state: 'reading' | 'ready' | 'blocked' | 'done' | 'failed';
   type?: InputType;
@@ -117,7 +119,12 @@ export function initClean(
     const note = remove.other || !hidden ? '' : t(picked.length ? 'extrasGo' : 'otherMayHold');
     if (hint.textContent !== note) hint.textContent = note;
     hint.hidden = !note;
-    byId('meta-hidden').hidden = !items.some(({ metadata }) => metadata?.locationHidden);
+    const blanked = items.filter(({ metadata }) => metadata?.locationHidden);
+    byId('meta-hidden').hidden = blanked.length === 0;
+    // Some phones blank the place in their file list too, so it is not offered a second time.
+    const filesToo = blanked.some(({ original }) => original);
+    byId('meta-try-files').hidden = filesToo;
+    byId('meta-files-too').hidden = !filesToo;
     renderEverything();
   }
 
@@ -299,7 +306,7 @@ export function initClean(
     }
     for (const file of files) {
       const row = (rowTemplate.content.cloneNode(true) as DocumentFragment).querySelector<HTMLElement>('.file')!;
-      const item: Item = { file, row, state: 'reading' };
+      const item: Item = { file, row, original, state: 'reading' };
       renderIcons(row);
       row.querySelector('.remove')!.addEventListener('click', () => remove(item));
       row.querySelector('.save')!.addEventListener('click', () => {

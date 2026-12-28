@@ -192,7 +192,7 @@
       </button>
       <div class="original">
         <button class="link" type="button" data-pick-original data-i18n="pickOriginal">Dosyalardan seç</button>
-        <p data-i18n="pickOriginalHint">Android, galeriden seçilen fotoğrafın konumunu gizler. Dosyalardan seçersen konum da görünür.</p>
+        <p data-i18n="pickOriginalHint">Android, seçilen fotoğrafların konumunu gizleyebilir. Dosyalardan seçmek bazı telefonlarda işe yarar.</p>
       </div>
       <div class="more">
         <div class="privacy">
@@ -224,7 +224,8 @@
           <i data-icon="map-pin-off"></i>
           <div>
             <p data-i18n="placeHiddenMeta">Fotoğrafta konum kayıtlı ama Android onu Evir’e vermedi. Burada kaydettiğin dosyada konum olmaz, telefondaki asıl fotoğrafta durur.</p>
-            <button class="link" type="button" data-pick-original data-i18n="pickOriginalAgain">Konumu görmek için dosyalardan seç</button>
+            <button id="meta-try-files" class="link" type="button" data-pick-original data-i18n="pickOriginalAgain">Dosyalardan seçmeyi dene</button>
+            <p id="meta-files-too" data-i18n="placeHiddenFiles" hidden>Bu telefonda Android konumu dosyalardan da vermiyor.</p>
           </div>
         </div>
         <details id="meta-details" hidden>

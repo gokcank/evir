@@ -6,8 +6,9 @@ type OpenFiles = (options: object) => Promise<{ getFile: () => Promise<File> }[]
 export type Origin = 'chosen' | 'dropped' | 'original';
 
 /**
- * Android blanks the place in photos chosen from its gallery, but not in those from its file list. Browsers open that list
- * for this function or for an input, but some only when it also takes something other than pictures.
+ * Android blanks the place in photos chosen from its gallery. Its file list keeps the place on some phones and blanks it on
+ * others (seen on a Samsung). Browsers open that list for this function or for an input, but some only when it also takes
+ * something other than pictures.
  */
 async function chooseOriginals(): Promise<File[]> {
   const open = (window as { showOpenFilePicker?: OpenFiles }).showOpenFilePicker;
