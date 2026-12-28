@@ -14,6 +14,7 @@ import {
   langFromBrowser, parseSettings, pickPalette, resolveTheme, STORAGE_KEY,
   type Mode, type Palette, type Settings,
 } from './settings';
+import { openWindow } from './windows';
 
 const root = document.documentElement;
 const systemDark = matchMedia('(prefers-color-scheme: dark)');
@@ -95,7 +96,7 @@ initOffline(() => {
 byId('lang').addEventListener('click', () => {
   update({ ...settings, lang: settings.lang === 'tr' ? 'en' : 'tr' });
 });
-byId('open-appearance').addEventListener('click', () => sheet.showModal());
+byId('open-appearance').addEventListener('click', () => openWindow(sheet));
 byId('close-appearance').addEventListener('click', () => sheet.close());
 sheet.addEventListener('click', (event) => {
   if (event.target === sheet) sheet.close(); // A click on the backdrop lands on the dialog itself.
