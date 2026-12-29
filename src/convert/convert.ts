@@ -1,4 +1,5 @@
-import type { Area } from '../crop';
+import type { Size } from '../crop';
+import { editedSize, editMatrix, type Edit } from '../edit';
 import type { Placement } from '../frame';
 import { decodeHeic, encodeWithEngine } from './engine';
 import { fit, sizeWithin, type Fitted, type Limits } from './fit';
@@ -181,17 +182,15 @@ export function addSpace(source: HTMLCanvasElement, { canvas: [width, height], p
   return framed;
 }
 
-/** Copies one part of the photo, after turning it by quarters to the right. Every pixel stays exactly as it was. */
-export function cutOut(source: HTMLCanvasElement, { x, y, w, h }: Area, turns: number): HTMLCanvasElement {
-  const [part, context] = createCanvas(w, h);
-  const { width, height } = source;
-  context.imageSmoothingEnabled = false;
-  if (turns === 1) context.setTransform(0, 1, -1, 0, height - x, -y);
-  else if (turns === 2) context.setTransform(-1, 0, 0, -1, width - x, height - y);
-  else if (turns === 3) context.setTransform(0, -1, 1, 0, -x, width - y);
-  else context.setTransform(1, 0, 0, 1, -x, -y);
+/** Draws the photo the way it was edited. Without a slant every pixel that stays is copied exactly as it was. */
+export function drawEdited(source: HTMLCanvasElement, edit: Edit): HTMLCanvasElement {
+  const size: Size = [source.width, source.height];
+  const [picture, context] = createCanvas(...editedSize(size, edit));
+  context.imageSmoothingEnabled = edit.angle !== 0;
+  context.imageSmoothingQuality = 'high';
+  context.setTransform(...editMatrix(size, edit));
   context.drawImage(source, 0, 0);
-  return part;
+  return picture;
 }
 
 /** Saves a JPG that stays within the limits. */

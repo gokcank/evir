@@ -1,7 +1,11 @@
+import type { InputType } from '../convert/types';
+
 export type Bytes = Uint8Array<ArrayBuffer>;
 
 /** What a file says about itself, before it is interpreted. */
 export interface RawMetadata {
+  /** Whole photos inside, each with details of its own. */
+  photos?: readonly { type: InputType; bytes: Uint8Array }[];
   exif?: Uint8Array;
   xmp: Uint8Array[];
   /** Captions, comments, previews or other data that is not needed to show the picture. */

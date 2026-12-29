@@ -2,9 +2,7 @@ import '@fontsource-variable/bricolage-grotesque';
 import '@fontsource-variable/dm-sans';
 import './palettes.css';
 import './style.css';
-import { initClean } from './clean';
-import { initCrop } from './crop-view';
-import { initFiles } from './files';
+import { initEditor } from './editor';
 import { messages, type MessageKey } from './i18n';
 import { renderIcons } from './icons';
 import { currentPage, initPages } from './pages';
@@ -42,29 +40,10 @@ function save(): void {
 let settings: Settings = parseSettings(load(), langFromBrowser(navigator.languages));
 
 const pages = initPages(() => render());
-const files = initFiles(() => settings.lang);
-const clean = initClean(() => settings.lang, (photos) => {
-  pages.open('convert');
-  files.carry(photos);
-});
-byId('to-clean').addEventListener('click', () => clean.carry(files.photos()));
-const crop = initCrop(() => settings.lang, {
-  convert(file) {
-    pages.open('convert');
-    files.carry([file]);
-  },
-  clean(file) {
-    pages.open('meta');
-    clean.carry([file]);
-  },
-});
-initPick((picked, origin) => {
-  const chosen = [...picked];
+const editor = initEditor(() => settings.lang, pages.open, pages.job);
+initPick((chosen, original) => {
   store(chosen);
-  if (currentPage() === 'meta') return clean.add(chosen, origin === 'original');
-  if (currentPage() === 'crop') return crop.open(chosen);
-  if (origin === 'dropped') pages.open('convert');
-  files.add(chosen);
+  editor.take(chosen, original);
 });
 
 function render(): void {
@@ -73,7 +52,7 @@ function render(): void {
   root.lang = settings.lang;
   root.dataset.palette = settings.palette;
   root.dataset.theme = theme;
-  document.title = { home: text.title, tools: text.titleTools, convert: text.titleConvert, meta: text.titleMeta, crop: text.titleCrop }[currentPage()];
+  document.title = currentPage() === 'home' ? text.title : text.titleTools;
   document.querySelector<HTMLMetaElement>('meta[name="theme-color"]')!.content = getComputedStyle(root).getPropertyValue('--bg').trim();
   for (const el of document.querySelectorAll<HTMLElement>('[data-i18n]')) {
     el.textContent = text[el.dataset.i18n as MessageKey];
@@ -88,9 +67,7 @@ function render(): void {
   for (const input of sheet.querySelectorAll('input')) {
     input.checked = input.value === (input.name === 'mode' ? settings.mode : settings.palette);
   }
-  files.render();
-  clean.render();
-  crop.render();
+  editor.render();
 }
 
 function update(next: Settings): void {
@@ -106,7 +83,6 @@ systemDark.addEventListener('change', render);
 
 initOffline(() => {
   for (const el of document.querySelectorAll<HTMLElement>('.promise')) el.dataset.i18n = 'offline' satisfies MessageKey;
-  for (const el of document.querySelectorAll<HTMLElement>('.promise-hint')) el.dataset.i18n = 'privacy' satisfies MessageKey;
   render();
 });
 

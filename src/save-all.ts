@@ -15,9 +15,9 @@ const SHARE_LIMIT = 10;
 
 interface Saved { file: File; result: Pick<Result, 'blob' | 'format'> }
 
-/** The buttons that handle all finished photos together; with `evenOne` they also serve a photo that is alone. */
+/** The buttons that handle all finished photos together, or the one there is. */
 export function initSaveAll(
-  t: Translate, ids: Record<'zip' | 'share' | 'status' | 'missing', string>, holdKey: MessageKey, evenOne = false,
+  t: Translate, ids: Record<'zip' | 'share' | 'status' | 'missing', string>,
 ): { render: (items: Saved[], failed: number) => void } {
   const byId = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
   const zip = byId<HTMLButtonElement>(ids.zip);
@@ -62,17 +62,15 @@ export function initSaveAll(
       const same = items.length === shown.length && items.every(({ result }, i) => shown[i]!.size === result.blob.size);
       if (!same) error = null;
       const names = uniqueNames(items.map(({ file, result }) => outputName(file.name, result.format)));
-      shown = items.length > (evenOne ? 0 : 1) ? items.map(({ result }, i) => new File([result.blob], names[i]!, { type: result.blob.type })) : [];
+      shown = items.map(({ result }, i) => new File([result.blob], names[i]!, { type: result.blob.type }));
       failed = failedCount;
       zip.hidden = shown.length === 0 || shown.reduce((sum, { size }) => sum + size, 0) > MAX_ZIP_BYTES;
       share.hidden = shown.length === 0 || !(shown.length === 1 ? canShareOne(shown[0]!) : navigator.canShare?.({ files: shown }));
-      const reason = missingShare(shown, holdKey);
+      const reason = missingShare(shown);
       missing.hidden = !reason;
       missing.textContent = reason ? t(reason) : '';
-      if (evenOne) {
-        zip.querySelector('span')!.textContent = t(shown.length > 1 ? 'saveAll' : 'download');
-        share.querySelector('span')!.textContent = t(shown.length > 1 ? 'shareAll' : 'share');
-      }
+      zip.querySelector('span')!.textContent = t(shown.length > 1 ? 'saveAll' : 'download');
+      share.querySelector('span')!.textContent = t(shown.length > 1 ? 'shareAll' : 'share');
       write();
     },
   };

@@ -2,7 +2,7 @@ import type { MessageKey } from './i18n';
 import { openWindow } from './windows';
 
 const agent = () => navigator.userAgent;
-export const isAndroid = () => /Android/.test(agent());
+const isAndroid = () => /Android/.test(agent());
 /** It never lets a page share files, but its own menu on a picture does, and sends the file as it is. */
 const isFirefoxAndroid = () => isAndroid() && /Firefox\//.test(agent());
 /** Firefox on Android can take a phone with a pen or a mouse for a computer. */
@@ -16,9 +16,9 @@ export const canShareOne = (file: File) => canSend([file]) || isFirefoxAndroid()
 export const onlyByHolding = (file: File) => !canSend([file]) && isFirefoxAndroid();
 
 /** Says why there is no share button; computers get none, because nobody expects one there. */
-export function missingShare(files: File[], holdKey: MessageKey): MessageKey | null {
+export function missingShare(files: File[]): MessageKey | null {
   if (files.length === 0 || canSend(files) || !isPhone()) return null;
-  if (isFirefoxAndroid()) return files.length > 1 ? holdKey : null;
+  if (isFirefoxAndroid()) return files.length > 1 ? 'shareSinglyBelow' : null;
   return canSend(files.slice(0, 1)) ? null : 'shareMissing';
 }
 

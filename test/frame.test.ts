@@ -2,7 +2,9 @@ import { describe, expect, it } from 'vitest';
 import { feedCrop, placeInFeed } from '../src/frame';
 import { goalLimits } from '../src/goals';
 import { fit } from '../src/convert/fit';
-import { listChanges, type Result, type Source } from '../src/report';
+import { REMOVE_NOTHING } from '../src/metadata/metadata';
+import { NO_ORDER } from '../src/prepare';
+import { listWork, type Result, type Source } from '../src/report';
 
 describe('feedCrop', () => {
   it('accepts everything from 3:4 to 1.91:1', () => {
@@ -45,12 +47,12 @@ describe('Instagram goal', () => {
   it('reports added space and what will be cropped', () => {
     const source: Source = { type: 'jpeg', animated: false, size: [2160, 3840], metadata: null };
     const result: Result = {
-      blob: new Blob(), format: 'jpg', size: [1080, 1440], recompressed: true, flattened: false, keptAll: true, metadata: null,
+      blob: new Blob(), format: 'jpg', size: [1080, 1440], recompressed: true, flattened: false, remove: REMOVE_NOTHING, metadata: null,
       framed: { x: 135, y: 0, width: 810, height: 1440, space: 'black' }, cropped: null,
     };
-    const changes = listChanges(source, result, 'tr');
+    const changes = listWork(source, result, null, NO_ORDER, 'tr');
     expect(changes.map(({ key }) => key)).toEqual(['repResized', 'repSpaceBlack', 'repCompressed', 'repUnreadable']);
     expect(changes[0]!.values!.to).toContain('810');
-    expect(listChanges(source, { ...result, size: [1080, 1920], framed: undefined, cropped: 'ends' }, 'tr').map(({ key }) => key)).toContain('noteCropEnds');
+    expect(listWork(source, { ...result, size: [1080, 1920], framed: undefined, cropped: 'ends' }, null, NO_ORDER, 'tr').map(({ key }) => key)).toContain('noteCropEnds');
   });
 });

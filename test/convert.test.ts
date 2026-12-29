@@ -67,7 +67,7 @@ describe('formatting', () => {
   });
 
   it('fills gaps without touching unknown ones', () => {
-    expect(translate('tr', 'stop', { done: 2, n: 5 })).toBe('Durdur (2/5)');
-    expect(translate('en', 'convertMany')).toBe('Convert {n} photos');
+    expect(translate('tr', 'preparingMany', { done: 2, n: 5 })).toBe('Hazır olan: 2 / 5');
+    expect(translate('en', 'finishCount')).toBe('Photos to prepare: {n}');
   });
 });

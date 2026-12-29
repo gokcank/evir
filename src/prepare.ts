@@ -1,88 +1,146 @@
-import { addSpace, cutOut, decode, encode, encodeWithin, hasTransparency, release, shrinkTo } from './convert/convert';
+import { addSpace, decode, drawEdited, encode, encodeWithin, hasTransparency, release, shrinkTo } from './convert/convert';
 import type { Limits } from './convert/fit';
-import { ConvertError, type InputType, type OutputFormat } from './convert/types';
-import { pixelArea, turnedSize, type Framing } from './crop';
+import { ConvertError, MIME, READ_AS, type FileFormat, type InputType, type OutputFormat } from './convert/types';
+import { editedSize, isEdited, NO_EDIT, type Edit } from './edit';
 import { feedCrop, placeInFeed } from './frame';
 import { INSTAGRAM_WIDTH } from './goals';
 import type { Bytes } from './metadata/bytes';
+import type { Remove } from './metadata/exif';
 import { isPrintJpeg } from './metadata/jpeg';
 import {
-  addDetails, carriedSize, cleanedFormat, cleanFile, detailsForCrop, detailsToCarry, readMetadata,
+  addDetails, carriedSize, cleanedFormat, cleanFile, detailsToCarry, holdsAny, isGone, readMetadata, REMOVE_NOTHING, removeParts, removesAll,
+  removesAny,
 } from './metadata/metadata';
 import type { Paper } from './print';
 import type { Result, Source, Space } from './report';
 import { stored } from './stored';
 
+/** Everything that is wanted for one photo. It is all done at once, so the picture is compressed only one time. */
 export interface Order {
-  /** `fit` keeps within the limits, `format` only changes the format. */
-  mode: 'fit' | 'format';
-  format: OutputFormat;
+  edit: Edit;
+  /** Null leaves the photo in its own format as far as browsers can write it. */
+  format: OutputFormat | null;
   limits: Limits;
-  /** Whether location, date and all other details go along into the new file. */
-  keep: boolean;
+  /** Which details may not be in the new file. */
+  remove: Remove;
   /** Set for the Instagram feed, which only shows certain shapes; `space` fills up the rest. */
   feed: { space: Space | null } | null;
   /** Set when the photo is going to be printed. */
   paper: Paper | null;
 }
 
-const MIME: Record<OutputFormat, string> = { jpg: 'image/jpeg', png: 'image/png', webp: 'image/webp', avif: 'image/avif' };
-const READ_AS: Record<OutputFormat, InputType> = { jpg: 'jpeg', png: 'png', webp: 'webp', avif: 'avif' };
+export const NO_ORDER: Order = { edit: NO_EDIT, format: null, limits: {}, remove: REMOVE_NOTHING, feed: null, paper: null };
 
-/** A file that is already fine keeps its picture as it is; compressing it again would only cost quality. */
-function reuse(bytes: Bytes, source: Source, { format, limits, keep }: Order): Bytes | null {
-  const { maxSide = Infinity, maxWidth = Infinity, maxBytes = Infinity } = limits;
-  // Some places ignore the turning mark, so photos that need it are made upright instead.
-  if (!source.metadata || source.metadata.orientation !== 1 || Math.max(...source.size) > maxSide) return null;
-  if (source.size[0] > maxWidth) return null;
-  if (source.type === 'jpeg' && isPrintJpeg(bytes)) return null;
-  if (keep && bytes.length <= maxBytes) return bytes;
-  // Without a hidden video or preview it may still fit.
-  const smaller = keep
-    ? addDetails(bytes, format, detailsToCarry(bytes, source.type, source.metadata, source.size, maxBytes)[0]!)
-    : cleanFile(bytes, source.type, source.metadata);
-  return smaller.length <= maxBytes ? smaller : null;
+
+/** Types that browsers cannot write become the closest one that opens everywhere. */
+const SAVED_AS: Record<InputType, OutputFormat> = {
+  jpeg: 'jpg', heic: 'jpg', png: 'png', gif: 'png', bmp: 'png', svg: 'png', webp: 'webp', avif: 'avif',
+};
+
+/** What the photo becomes when its picture has to be made again. */
+const redrawnAs = ({ type }: Pick<Source, 'type'>, { format }: Pick<Order, 'format'>): OutputFormat => format ?? SAVED_AS[type];
+
+/** Whether the order is about more than the details inside. */
+const changesPicture = ({ size }: Pick<Source, 'size'>, { edit, format, limits, feed }: Order) =>
+  format !== null || !!feed || Object.keys(limits).length > 0 || isEdited(size, edit);
+
+/** The type of the new file. A picture that nobody touches keeps the type that browsers cannot write. */
+export function savedAs(source: Source, order: Order): FileFormat {
+  const kept = !changesPicture(source, order) && source.metadata && cleanedFormat(source.type);
+  return kept || redrawnAs(source, order);
 }
 
-const finish = (bytes: Bytes, format: OutputFormat, rest: Pick<Result, 'size' | 'recompressed' | 'flattened' | 'keptAll' | 'cropped' | 'framed' | 'paper' | 'trimmed'>): Result => ({
-  ...rest, format, blob: new Blob([bytes], { type: MIME[format] }), metadata: readMetadata(bytes, READ_AS[format]),
-});
+/** Whether the new file keeps the very picture of the old one, because only details inside it go. */
+export const keepsPicture = (source: Source, order: Order) =>
+  !changesPicture(source, order) && !!source.metadata && !!cleanedFormat(source.type);
 
+/** Whether a moving picture will stand still afterwards, because only its first frame can be made again. */
+export const losesMotion = (source: Source, order: Order) =>
+  source.animated && !staysAsIs(source, order) && (changesPicture(source, order) || !cleanedFormat(source.type));
+
+/** The space to put around the photo, if the feed would cut it otherwise. */
+const spaceFor = (size: [number, number], { feed }: Order) => (feed && feedCrop(size) ? feed.space : null);
+
+/** Nothing was asked for, or there is nothing to remove, so the photo can stay the very file it is. */
+export function staysAsIs(source: Source, order: Order): boolean {
+  if (changesPicture(source, order)) return false;
+  return !removesAny(order.remove) || (!!source.metadata && !holdsAny(source.metadata));
+}
+
+/** A file that is already fine keeps its picture as it is; compressing it again would only cost quality. */
+function reuse(bytes: Bytes, source: Source, { edit, format, limits, remove, feed, paper }: Order): Bytes | null {
+  const { type, size, metadata, animated } = source;
+  const { maxSide = Infinity, maxWidth = Infinity, maxBytes = Infinity } = limits;
+  if (isEdited(size, edit) || Math.max(...size) > maxSide || size[0] > maxWidth) return null;
+  // Meant for some other place than before. Many of those show only one frame, ignore the turning mark or refuse print files.
+  if ((format || feed || paper) && (animated || metadata?.orientation !== 1 || (type === 'jpeg' && isPrintJpeg(bytes)))) return null;
+  try {
+    if (!removesAny(remove)) {
+      if (bytes.length <= maxBytes) return bytes;
+      // Without a hidden video or preview it may still fit.
+      const smaller = addDetails(bytes, redrawnAs(source, { format }), detailsToCarry(bytes, type, metadata, size, { maxBytes })[0]!);
+      return smaller.length <= maxBytes ? smaller : null;
+    }
+    if (!metadata) return null; // Nobody knows whether it has a turning mark that must stay.
+    const cleaned = removesAll(remove) ? cleanFile(bytes, type, metadata) : removeParts(bytes, type, remove);
+    return cleaned.length <= maxBytes && isGone(readMetadata(cleaned, type), remove) ? cleaned : null;
+  } catch {
+    return null; // It cannot be taken apart. A new picture without its details is always possible.
+  }
+}
+
+/**
+ * Makes the new file. It always starts from the original, so preparing again after a change never adds up the losses.
+ * The order is fixed: edit, make room for the feed, shrink, compress, add the details that stay.
+ */
 export async function prepare(file: Blob, source: Source, order: Order, signal: AbortSignal): Promise<Result> {
-  const { mode, format, limits, keep, feed, paper } = order;
-  const crop = feed && feedCrop(source.size);
-  const space = crop && feed.space;
-  const shape: Pick<Result, 'cropped' | 'framed' | 'paper'> = { cropped: space ? null : crop, paper };
-  const untouched = { size: source.size, recompressed: false, flattened: false, keptAll: keep, ...shape };
+  const { edit, limits, remove, paper } = order;
+  const kept = savedAs(source, order);
+  const format = redrawnAs(source, order);
+  const edited = isEdited(source.size, edit);
+  const whole = editedSize(source.size, edit);
+  const space = spaceFor(whole, order);
+  const shape: Pick<Result, 'cropped' | 'framed' | 'paper'> = { cropped: order.feed && !space ? feedCrop(whole) : null, paper };
+  const finish = (bytes: Bytes, rest: Pick<Result, 'size' | 'recompressed' | 'flattened' | 'trimmed'>, type: FileFormat = format): Result => ({
+    ...rest, ...shape, remove, format: type, blob: new Blob([bytes], { type: MIME[type] }), metadata: readMetadata(bytes, READ_AS[type]),
+  });
 
-  const fine = format === 'jpg' ? source.type === 'jpeg' && !space
-    : mode === 'fit' && source.type === READ_AS[format] && !source.animated;
-  if (fine) {
-    const reused = reuse(new Uint8Array(await (await stored(file)).arrayBuffer()), source, order);
-    if (reused) return finish(reused, format, untouched);
+  const original = await stored(file);
+  if (source.type === READ_AS[kept] && !space) {
+    const reused = reuse(new Uint8Array(await original.arrayBuffer()), source, order);
+    if (reused) return finish(reused, { size: source.size, recompressed: false, flattened: false }, kept);
   }
 
-  let picture = await decode(await stored(file), source.type, signal);
+  let picture = await decode(original, source.type, signal);
+  /** Lets go of the earlier picture at once; two full-size photos can be too much for a phone. */
+  const replace = (next: HTMLCanvasElement) => {
+    if (next !== picture) release(picture);
+    picture = next;
+  };
   try {
+    signal.throwIfAborted();
+    // Covering a part belongs before this, light and colour behind it.
+    if (edited) replace(drawEdited(picture, edit));
     const flattened = format === 'jpg' && source.type !== 'jpeg' && hasTransparency(picture);
     if (space) {
-      const placement = placeInFeed(source.size, INSTAGRAM_WIDTH);
-      const framed = addSpace(picture, placement, space);
-      release(picture);
-      picture = framed;
+      const placement = placeInFeed(whole, INSTAGRAM_WIDTH);
+      replace(addSpace(picture, placement, space));
       shape.framed = { ...placement.photo, space };
     }
-    const original = new Uint8Array(await (await stored(file)).arrayBuffer());
+    signal.throwIfAborted();
+
+    const bytes = new Uint8Array(await original.arrayBuffer());
     const choices = (size: [number, number]) =>
-      (keep ? detailsToCarry(original, source.type, source.metadata, size, limits.maxBytes) : [{ exif: null, xmp: null }]);
-    const pack = async (blob: Blob, size: [number, number], choice: number) => finish(
-      addDetails(new Uint8Array(await blob.arrayBuffer()), format, choices(size)[choice]!), format,
-      { size, recompressed: true, flattened, keptAll: keep, ...shape },
-    );
-    if (mode === 'format' || format !== 'jpg') {
-      const small = shrinkTo(picture, limits);
-      if (small !== picture) release(picture);
-      picture = small;
+      detailsToCarry(bytes, source.type, source.metadata, size, { remove, edited, maxBytes: limits.maxBytes });
+    const pack = async (blob: Blob, size: [number, number], choice: number): Promise<Result> => {
+      const made = new Uint8Array(await blob.arrayBuffer());
+      const { trimmed, ...details } = choices(size)[choice]!;
+      const rest = { size, recompressed: true, flattened };
+      const result = finish(addDetails(made, format, details), { ...rest, trimmed });
+      return isGone(result.metadata, remove) ? result : finish(made, rest);
+    };
+    if (format !== 'jpg') {
+      replace(shrinkTo(picture, limits));
       return await pack(await encode(picture, format, signal), [picture.width, picture.height], 0);
     }
 
@@ -102,38 +160,29 @@ export async function prepare(file: Blob, source: Source, order: Order, signal: 
   }
 }
 
-/** A cropped photo keeps its format when browsers can write it; the others become the closest one that opens everywhere. */
-const CROPPED_AS: Record<InputType, OutputFormat> = {
-  jpeg: 'jpg', heic: 'jpg', png: 'png', gif: 'png', bmp: 'png', svg: 'png', webp: 'webp', avif: 'avif',
-};
+export type Outcome = { state: 'same' } | { state: 'made'; result: Result } | { state: 'failed'; error: unknown };
 
-export async function prepareCrop(
-  file: Blob, source: Source, { area, turns }: Pick<Framing, 'area' | 'turns'>, keep: boolean, signal: AbortSignal,
-): Promise<Result> {
-  const format = CROPPED_AS[source.type];
-  const part = pixelArea(turnedSize(source.size, turns), area);
-  const size: [number, number] = [part.w, part.h];
-  const whole = turns === 0 && size[0] === source.size[0] && size[1] === source.size[1];
-  if (whole && cleanedFormat(source.type) === format) {
-    return prepare(file, source, { mode: 'fit', format, limits: {}, keep, feed: null, paper: null }, signal);
-  }
-
-  const picture = await decode(await stored(file), source.type, signal);
-  let cut: HTMLCanvasElement | null = null;
-  try {
-    cut = cutOut(picture, part, turns);
-    release(picture);
-    const flattened = format === 'jpg' && source.type !== 'jpeg' && hasTransparency(cut);
-    const blob = await encode(cut, format, signal);
-    const { trimmed, ...details } = keep
-      ? detailsForCrop(new Uint8Array(await (await stored(file)).arrayBuffer()), source.type, source.metadata, size)
-      : { exif: null, xmp: null, trimmed: false };
-    return finish(
-      addDetails(new Uint8Array(await blob.arrayBuffer()), format, details), format,
-      { size, recompressed: true, flattened, keptAll: keep, trimmed },
-    );
-  } finally {
-    release(picture);
-    if (cut) release(cut);
+/**
+ * Prepares several photos strictly one after another: a phone has no memory for two at a time. One that fails does not
+ * hold up the others, and those that were finished before a stop stay.
+ */
+export async function prepareEach<T extends { file: Blob; source: Source }>(
+  photos: readonly T[], orderFor: (photo: T) => Order, signal: AbortSignal,
+  { onStart, onEnd }: { onStart: (photo: T) => void; onEnd: (photo: T, outcome: Outcome) => void },
+  make: typeof prepare = prepare,
+): Promise<void> {
+  for (const photo of photos) {
+    if (signal.aborted) return;
+    onStart(photo);
+    const order = orderFor(photo);
+    let outcome: Outcome;
+    try {
+      outcome = staysAsIs(photo.source, order)
+        ? { state: 'same' } : { state: 'made', result: await make(photo.file, photo.source, order, signal) };
+    } catch (error) {
+      outcome = { state: 'failed', error };
+    }
+    if (signal.aborted) return;
+    onEnd(photo, outcome);
   }
 }

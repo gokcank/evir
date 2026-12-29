@@ -70,6 +70,9 @@ const IPTC_NAMES: Record<number, Pair> = {
   116: ['Telif hakkı', 'Copyright'], 120: ['Açıklama', 'Description'],
 };
 
+/** The two that drawings use. */
+const CAPTION_NAMES: Record<string, Pair> = { title: ['Başlık', 'Title'], desc: ['Açıklama', 'Description'] };
+
 const size = (bytes: number): Pair => {
   const kb = Math.max(1, Math.round(bytes / 1000));
   return [`${kb} KB, içi okunamıyor`, `${kb} KB, cannot be read`];
@@ -180,25 +183,29 @@ function fromIptc(data: Uint8Array): Found[] {
   return found;
 }
 
-/** Everything that is written inside the file, as far as it can be read. Empty for files that cannot be opened. */
-export function listDetails(bytes: Uint8Array, type: InputType, lang: Lang): Detail[] {
+function collect(bytes: Uint8Array, type: InputType, lang: Lang): Found[] {
   const found: Found[] = [];
   try {
     const raw = readRaw(bytes, type);
-    if (!raw) return [];
+    for (const photo of raw.photos ?? []) found.push(...collect(photo.bytes, photo.type, lang));
     if (raw.exif) found.push(...fromExif(raw.exif, lang));
     for (const xmp of raw.xmp) found.push(...fromXmp(xmp));
     for (const { kind, name = '', data } of raw.extras) {
       const captions = kind === 'iptc' ? fromIptc(data) : [];
       if (captions.length) found.push(...captions);
-      else if (kind === 'text') found.push({ part: 'other', name: name || ['Yorum', 'Comment'], value: plainText(data) || size(data.length) });
+      else if (kind === 'text') found.push({ part: 'other', name: CAPTION_NAMES[name] ?? (name || ['Yorum', 'Comment']), value: plainText(data) || size(data.length) });
       else if (kind === 'behind') found.push({ part: 'other', name: ['Fotoğrafın arkasına eklenen veri, video olabilir', 'Data added behind the photo, maybe a video'], value: size(data.length) });
       else if (kind === 'preview') found.push({ part: 'other', name: ['Küçük önizleme', 'Small preview'], value: ['Var', 'Yes'] });
       else found.push({ part: 'other', name: [`Ek bölüm ${name}`.trim(), `Extra section ${name}`.trim()], value: size(data.length) });
     }
   } catch { /* What was read so far is still worth showing. */ }
+  return found;
+}
+
+/** Everything that is written inside the file, as far as it can be read. Empty for files that cannot be opened. */
+export function listDetails(bytes: Uint8Array, type: InputType, lang: Lang): Detail[] {
   const pick = (text: Pair | string) => (typeof text === 'string' ? text : text[lang === 'tr' ? 0 : 1]);
   const shorten = (text: string) => (text.length > MAX_VALUE ? `${text.slice(0, MAX_VALUE)}…` : text);
-  return found.slice(0, MAX_LINES).map(({ part, name, value }) => ({ part, name: shorten(pick(name)), value: shorten(pick(value)) }))
+  return collect(bytes, type, lang).slice(0, MAX_LINES).map(({ part, name, value }) => ({ part, name: shorten(pick(name)), value: shorten(pick(value)) }))
     .filter(({ value }) => value !== '');
 }

@@ -1,4 +1,4 @@
-import type { InputType, OutputFormat } from './convert/types';
+import type { FileFormat, InputType } from './convert/types';
 import type { Lang } from './i18n';
 
 /** Decimal units, the way phones and upload forms count them. */
@@ -16,12 +16,15 @@ export const sizeChange = (before: number, after: number) => (before > 0 ? after
 export const formatPercent = (ratio: number, lang: Lang) =>
   new Intl.NumberFormat(lang, { style: 'percent', maximumFractionDigits: 0 }).format(ratio < 0 ? Math.min(-ratio, 0.99) : ratio);
 
+export const formatAngle = (angle: number, lang: Lang) =>
+  `${new Intl.NumberFormat(lang, { minimumFractionDigits: 1, maximumFractionDigits: 1, signDisplay: 'exceptZero' }).format(angle)}°`;
+
 const splitName = (name: string): [string, string] => {
   const dot = name.lastIndexOf('.');
   return dot > 0 ? [name.slice(0, dot), name.slice(dot + 1)] : [name, ''];
 };
 
-export const outputName = (name: string, format: OutputFormat) => `${splitName(name)[0]}.${format}`;
+export const outputName = (name: string, format: FileFormat) => `${splitName(name)[0]}.${format}`;
 
 /** Numbers names that are taken; Windows treats upper and lower case as the same. */
 export function uniqueNames(names: readonly string[]): string[] {

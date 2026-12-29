@@ -2,7 +2,7 @@
   "name": "evir",
   "private": true,
   "version": "0.0.0",
-  "description": "App-first file converter that runs entirely in the browser.",
+  "description": "Everyday jobs for your photos, done in the browser on your own device.",
   "license": "GPL-3.0-only",
   "type": "module",
   "scripts": {

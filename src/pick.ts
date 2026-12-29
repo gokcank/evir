@@ -1,9 +1,4 @@
-import { isAndroid } from './share';
-
 type OpenFiles = (options: object) => Promise<{ getFile: () => Promise<File> }[]>;
-
-/** `dropped` were dragged onto the page, `original` came through Android's file list. */
-export type Origin = 'chosen' | 'dropped' | 'original';
 
 /**
  * Android blanks the place in photos chosen from its gallery. Its file list keeps the place on some phones and blanks it on
@@ -32,22 +27,21 @@ async function chooseOriginals(): Promise<File[]> {
   });
 }
 
-/** Every way to bring photos in: the buttons, and dropping them anywhere on the page. */
-export function initPick(add: (files: Iterable<File>, origin: Origin) => void): void {
-  document.documentElement.toggleAttribute('data-android', isAndroid());
+/** Opens the system's own picker; what is chosen arrives the same way as from every other button. */
+export const choosePhotos = () => document.getElementById('file-input')!.click();
+
+/** Every way to bring photos in: the pickers, and dropping them anywhere on the page. `original` ones came through Android's file list. */
+export function initPick(add: (files: File[], original: boolean) => void): void {
   const input = document.getElementById('file-input') as HTMLInputElement;
   const dropHint = document.getElementById('drop-hint')!;
 
-  for (const button of document.querySelectorAll('[data-pick], [data-goal]')) {
-    button.addEventListener('click', () => input.click());
-  }
   input.addEventListener('change', () => {
-    add([...(input.files ?? [])], 'chosen');
+    add([...(input.files ?? [])], false);
     input.value = ''; // Lets the same file be chosen again after it was removed.
   });
 
   for (const button of document.querySelectorAll('[data-pick-original]')) {
-    button.addEventListener('click', () => void chooseOriginals().then((files) => { if (files.length) add(files, 'original'); }));
+    button.addEventListener('click', () => void chooseOriginals().then((files) => { if (files.length) add(files, true); }));
   }
 
   const hasFiles = (event: DragEvent) => event.dataTransfer?.types.includes('Files') ?? false;
@@ -63,6 +57,6 @@ export function initPick(add: (files: Iterable<File>, origin: Origin) => void): 
     if (!hasFiles(event)) return;
     event.preventDefault();
     dropHint.hidden = true;
-    add([...event.dataTransfer!.files], 'dropped');
+    add([...event.dataTransfer!.files], false);
   });
 }

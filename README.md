@@ -1,80 +1,111 @@
-# Evir
+<h1 align="center">
+  <img src="public/favicon.svg" width="40" height="40" valign="middle" alt="Evir logo" /> Evir
+</h1>
 
-**Pick it, fit it, send it.** Evir is a set of tools for your photos. One gets them ready for where they are going:
-WhatsApp, email, Instagram, a website, a printer or an online form with a size limit. Another crops them, and the third
-shows what is written inside them and removes what you pick. It is free, has no ads, and does all the work in your browser, so files never
-leave your device.
+<p align="center">
+  <b>English</b> · <a href="README.tr.md">Türkçe</a>
+</p>
 
-**Open it: <https://gokcank.github.io/evir/>**
+<p align="center">
+  <a href="https://gokcank.github.io/evir/"><img src="https://img.shields.io/badge/Open-gokcank.github.io%2Fevir-17191c?style=for-the-badge" alt="Open the site" /></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/License-GPL--3.0-17191c?style=for-the-badge" alt="License: GPL-3.0" /></a>
+  <img src="https://img.shields.io/badge/Works-Offline-17191c?style=for-the-badge" alt="Works offline" />
+  <img src="https://img.shields.io/badge/Ads-None-17191c?style=for-the-badge" alt="No ads" />
+</p>
+
+<p align="center">
+  <a href="https://gokcank.github.io/evir/"><img src="docs/banner-en.webp" width="100%" alt="Evir: Pick it, fit it, send it." /></a>
+</p>
+
+**Evir** takes care of everyday jobs for your photos, on your own device and without uploading them anywhere. Choose
+your photos once, then crop, straighten, convert or remove the details hidden inside them, all in one place. It runs in
+the browser on phones and computers, in Turkish and English.
+
+### [Open Evir →](https://gokcank.github.io/evir/)
+
+---
+
+## Screenshots
+
+<p align="center">
+  <img src="docs/screenshots/en-2-crop.webp" width="240" alt="Crop" />
+  <img src="docs/screenshots/en-3-adjust.webp" width="240" alt="Adjust" />
+  <img src="docs/screenshots/en-4-convert.webp" width="240" alt="Convert" />
+</p>
+<p align="center">
+  <img src="docs/screenshots/en-5-metadata.webp" width="240" alt="Meta" />
+  <img src="docs/screenshots/en-6-result.webp" width="240" alt="Result" />
+  <img src="docs/screenshots/en-1-home.webp" width="240" alt="Home page" />
+</p>
+
+---
 
 ## What it does
 
-### Convert
+**Crop**
+- Crop freely, or pick a ready-made shape: profile photo, Instagram post, story, YouTube thumbnail, or a print at
+  10×15 cm, 13×18 cm or A4.
+- See the size in pixels as you drag, with a warning when the part is too small for Instagram or for the paper.
 
-- Open JPG, PNG, WebP, AVIF, HEIC, GIF (first frame), BMP and SVG; save as JPG, PNG, WebP or AVIF
-- Six goals: WhatsApp, email, online forms with a KB limit, websites (WebP or JPG, at most 1920 pixels), Instagram, where
-  photos of the wrong shape can get space around them instead of being cropped, and printing, which keeps every pixel and
-  says whether the photo will be sharp at 10×15 cm, 13×18 cm or A4
-- Several photos at once: download them one by one or together as a ZIP, or share them all with another app
-- A plain report of what changed, with a before/after comparison
-- Shows the location, date and camera details hidden in a photo. They stay unless you choose to remove them all
+**Adjust**
+- Straighten a tilted photo, turn it by quarters or mirror it.
 
-### Clean Metadata
+**Convert**
+- Get photos ready for where they are going: WhatsApp, email, Instagram, a website, a printer or an online form with a
+  KB limit.
+- Or change only the file type: JPG, PNG, WebP or AVIF.
 
-- Shows the location, date, phone or camera model and other details inside a photo; nothing is selected for you
-- Lists every readable detail one by one, such as exposure, lens, serial number and captions
-- Android can hide the location of the photos you choose; Evir says so and offers the file list, which keeps it on some phones
-- Removes only what you pick from JPG, PNG and WebP files, without touching the picture or its quality
-- Captions, previews, embedded videos and the camera maker's own notes are always removed as well, because they can hold
-  another copy of the location or date
-- Checks the new file before offering it, and lists what was removed and what is still inside
-- HEIC and AVIF details are shown too; removing them happens in Convert, while making a new file
+**Meta**
+- See the location, date, phone model and other details hidden in a photo, and remove the ones you pick.
+- When you only remove details, the picture in JPG, PNG, WebP, GIF and SVG files is not touched. HEIC becomes JPG, and
+  AVIF is saved again.
+- Android may hide the location before a photo reaches Evir; Evir tells you when that happens.
 
-### Crop
+**When you are done**
+- Compare before and after, and read a plain list of what changed.
+- Prepare several photos at once, then download them one by one or as a ZIP, or share them with another app. Firefox for
+  Android cannot share from a page, so Evir shows how to use Firefox's own menu.
+- Your original files are never changed; Evir always makes a new file.
 
-- Free cropping, or ready-made shapes for profile photos, Instagram posts, stories, YouTube thumbnails and prints at
-  10×15 cm, 13×18 cm or A4; turns photos by quarters as well
-- Shows the size in pixels while you drag, and says when the part is too small for Instagram or for the paper
-- Keeps the location, date and camera details unless you choose to remove them, but leaves out hidden previews that would
-  still show what was cut off
-- JPG, PNG, WebP and AVIF keep their format; HEIC becomes JPG, and GIF, BMP and SVG become PNG
-- Several photos can be chosen together and are cropped one by one
+Opens JPG, PNG, WebP, AVIF, HEIC, GIF, BMP and SVG.
 
-### Everywhere
+---
 
-- Photos can move on from one tool to another without being chosen again
-- Shares finished photos with other apps where the browser allows it. Firefox for Android does not, so Evir shows how to
-  share them with Firefox’s own menu
-- Works offline after the first visit and can be added to the home screen; opening HEIC and saving AVIF need a
-  connection the first time they are used
-- Turkish and English, five colour palettes, light and dark themes
+## Add it to your home screen
 
-Other file types will follow step by step.
+1. Open [Evir](https://gokcank.github.io/evir/) on your phone.
+2. Choose *Add to Home screen* in the browser menu. On an iPhone it is under the *Share* button.
+3. Evir now opens like an app.
+
+After the first visit it also works without a connection. HEIC and AVIF need one the first time you use them.
+
+---
+
+## Privacy
+
+- Photos are processed in your browser and never leave your device. There is no server that could receive them.
+- No account, no ads, no analytics and no cookies. Only your language and colour choices are remembered, on your device.
+- The site is hosted on GitHub Pages, so GitHub sees visits to the page as any web host does, but not your photos.
+
+---
 
 ## Development
 
 Needs Node.js 24.
 
 ```sh
+git clone git@github.com:gokcank/evir.git
+cd evir
 npm ci
 npm run dev        # local server
 npm test           # tests
 npm run build      # type check and production build
 ```
 
-## Türkçe
+Evir is written in TypeScript without a UI framework, and built with Vite. Every push to `main` is tested and, if all
+checks pass, published to GitHub Pages.
 
-**Evir, çevir, gönder.** Evir, fotoğraflarını gideceği yere göre hazırlar: WhatsApp, e-posta, Instagram, web sitesi, baskı veya boyut sınırı
-olan bir başvuru formu. Ücretsiz ve reklamsızdır. Bütün işi tarayıcında yapar, yani dosyaların
-cihazından çıkmaz. İlk açılıştan sonra internetsiz de çalışır ve ana ekrana eklenebilir. Sonunda neyin değiştiğini açıkça yazar. Birden çok fotoğrafı ZIP olarak birlikte indirebilir
-veya hepsini paylaşabilirsin.
-
-**Meta Temizle** aracı fotoğrafın içinde yazan konumu, çekim tarihini, telefon veya kamera modelini ve diğer ayrıntıları
-gösterir, yalnızca seçtiklerini siler. Görüntüye dokunmaz, kalitesi değişmez. Kopyası kalmasın diye açıklama, önizleme ve
-gömülü video gibi ekleri de siler. JPG, PNG ve WebP dosyalarında çalışır.
-
-**Kırp** aracıyla istediğin bölümü seçer, fotoğrafı döndürür veya hazır ölçülerden birini kullanırsın: profil fotoğrafı,
-Instagram gönderisi, hikâye, YouTube kapağı ve baskı kâğıtları. Kesilen yeri gösteren gizli önizlemeler yeni dosyaya geçmez.
+---
 
 ## License
 

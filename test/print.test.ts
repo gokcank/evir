@@ -2,7 +2,9 @@ import { describe, expect, it } from 'vitest';
 import { goalLimits } from '../src/goals';
 import { sizeWithin } from '../src/convert/fit';
 import { paperCrop, printDpi, printSharpness } from '../src/print';
-import { listChanges, type Result, type Source } from '../src/report';
+import { REMOVE_NOTHING } from '../src/metadata/metadata';
+import { NO_ORDER } from '../src/prepare';
+import { listWork, type Result, type Source } from '../src/report';
 
 describe('printDpi', () => {
   it('is about 300 for the sizes labs ask for, however the photo is turned', () => {
@@ -52,10 +54,10 @@ describe('print goal', () => {
   it('tells in the report how it will print', () => {
     const source: Source = { type: 'png', animated: false, size: [1600, 1200], metadata: null };
     const result: Result = {
-      blob: new Blob(), format: 'jpg', size: [1600, 1200], recompressed: true, flattened: false, keptAll: true, metadata: null, paper: 'a4',
+      blob: new Blob(), format: 'jpg', size: [1600, 1200], recompressed: true, flattened: false, remove: REMOVE_NOTHING, metadata: null, paper: 'a4',
     };
-    expect(listChanges(source, result, 'tr')[0]).toMatchObject({ key: 'repPrintBlurry', warn: true, values: { paper: 'A4', dpi: '137' } });
-    expect(listChanges(source, { ...result, paper: '10x15' }, 'tr').slice(0, 2)).toMatchObject([
+    expect(listWork(source, result, null, NO_ORDER, 'tr')[0]).toMatchObject({ key: 'repPrintBlurry', warn: true, values: { paper: 'A4', dpi: '137' } });
+    expect(listWork(source, { ...result, paper: '10x15' }, null, NO_ORDER, 'tr').slice(0, 2)).toMatchObject([
       { key: 'repPrintSharp', warn: false }, { key: 'notePaperEnds', warn: true },
     ]);
   });

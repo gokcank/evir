@@ -4,7 +4,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <title>Evir: fotoğrafların için ücretsiz araçlar</title>
-    <meta name="description" content="Fotoğrafını WhatsApp, e-posta, Instagram, baskı veya başvuru formu için cihazında hazırla. Ücretsiz ve reklamsız." />
+    <meta name="description" content="Fotoğraflarını hiçbir yere yüklemeden, kendi cihazında kırp, düzelt, dönüştür ve içindeki bilgileri sil. Ücretsiz ve reklamsız." />
     <meta name="theme-color" content="#f5f6f1" />
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
     <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png" />
@@ -17,18 +17,18 @@
         var dark = stored.mode === 'dark' || (stored.mode !== 'light' && matchMedia('(prefers-color-scheme: dark)').matches);
         root.dataset.theme = dark ? 'dark' : 'light';
         if (/^(cini|kiremit|erik|altin)$/.test(stored.palette)) root.dataset.palette = stored.palette;
-        if (/\/foto\/?$/.test(location.pathname)) root.dataset.page = 'tools';
-        if (/\/donustur\/?$/.test(location.pathname)) root.dataset.page = 'convert';
-        if (/\/meta\/?$/.test(location.pathname)) root.dataset.page = 'meta';
-        if (/\/kirp\/?$/.test(location.pathname)) root.dataset.page = 'crop';
+        if (/\/(foto|donustur|meta|kirp)\/?$/.test(location.pathname)) root.dataset.page = 'photo'; // The last three are old addresses.
+        if (/\/foto\/duzenle\/?$/.test(location.pathname)) root.dataset.page = 'edit';
+        if (/\/foto\/hazir\/?$/.test(location.pathname)) root.dataset.page = 'done';
       })(document.documentElement);
     </script>
   </head>
   <body>
     <header>
       <p class="logo" data-view="home" aria-label="Evir" role="img">E<span>v</span>ir</p>
-      <a class="back" data-view="tools" href="%BASE_URL%" data-page-link="home" data-i18n-label="back"><i data-icon="chevron-left"></i><span class="logo">E<span>v</span>ir</span></a>
-      <a class="back" data-view="convert meta crop" href="%BASE_URL%foto/" data-page-link="tools" data-i18n-label="back"><i data-icon="chevron-left"></i><span class="logo">E<span>v</span>ir</span></a>
+      <a class="back" data-view="photo" href="%BASE_URL%" data-page-link="home" data-i18n-label="back"><i data-icon="chevron-left"></i><span class="logo">E<span>v</span>ir</span></a>
+      <a class="back" data-view="edit" href="%BASE_URL%foto/" data-page-link="photo" data-i18n-label="back"><i data-icon="chevron-left"></i><span class="logo">E<span>v</span>ir</span></a>
+      <a class="back" data-view="done" href="%BASE_URL%foto/duzenle/" data-page-link="edit" data-i18n-label="back"><i data-icon="chevron-left"></i><span class="logo">E<span>v</span>ir</span></a>
       <button id="lang" type="button" data-i18n-label="switchLang"><span data-lang="tr">TR</span> / <span data-lang="en">EN</span></button>
       <button id="open-appearance" type="button" data-i18n-label="appearance"><i data-icon="palette"></i></button>
     </header>
@@ -36,19 +36,14 @@
     <main id="home" data-view="home">
       <div>
         <h1 tabindex="-1" data-i18n="tagline">Evir, çevir, gönder.</h1>
-        <p class="lead" data-i18n="homeLead">Fotoğrafların için ücretsiz araçlar. Hepsi bu cihazda çalışır.</p>
+        <p class="lead" data-i18n="homeLead">Fotoğraflarınla ilgili günlük işleri, hiçbir yere yüklemeden, kendi cihazında kolayca hallet.</p>
       </div>
       <section class="tool main group">
         <i data-icon="images"></i>
-        <h2><a href="%BASE_URL%foto/" data-page-link="tools" data-i18n="photoTools">Fotoğraf Araçları</a><i data-icon="arrow-right"></i></h2>
-        <p data-i18n="photoToolsHint">Küçült, formatını değiştir, kırp veya içindeki bilgileri sil.</p>
-        <ul class="shortcuts">
-          <li><a href="%BASE_URL%donustur/" data-page-link="convert" data-i18n="convertTool">Dönüştür</a></li>
-          <li><a href="%BASE_URL%meta/" data-page-link="meta" data-i18n="metaTool">Meta Temizle</a></li>
-          <li><a href="%BASE_URL%kirp/" data-page-link="crop" data-i18n="cropTool">Kırp</a></li>
-        </ul>
+        <h2><a href="%BASE_URL%foto/" data-page-link="photo" data-i18n="photoTools">Fotoğraf Araçları</a><i data-icon="arrow-right"></i></h2>
+        <p data-i18n="photoToolsHint">Fotoğrafını bir kez seç; kırp, düzelt, dönüştür, içindeki bilgileri sil.</p>
       </section>
-      <p class="home-drop" data-i18n="homeDrop">Fotoğrafı bu sayfaya bırakırsan Dönüştür’da açılır.</p>
+      <p class="home-drop" data-i18n="homeDrop">Fotoğrafı bu sayfaya da bırakabilirsin.</p>
       <ul class="trust">
         <li><i data-icon="shield-check"></i><div><strong data-i18n="trustPrivate">Dosyan cihazından çıkmaz</strong><span data-i18n="trustPrivateHint">Hiçbir yere yüklenmez.</span></div></li>
         <li><i data-icon="wifi-off"></i><div><strong data-i18n="trustOffline">İnternetsiz de çalışır</strong><span data-i18n="trustOfflineHint">İlk açılıştan sonra çalışır. HEIC ve AVIF ilk kullanımda internet ister.</span></div></li>
@@ -60,242 +55,25 @@
       </p>
     </main>
 
-    <main id="tools" data-view="tools">
+    <main id="photo-start" class="start" data-view="photo edit">
       <div>
         <h1 tabindex="-1" data-i18n="photoTools">Fotoğraf Araçları</h1>
-        <p class="lead" data-i18n="toolsLead">Ne yapmak istiyorsun?</p>
+        <p id="photo-lead" class="lead" data-i18n="photoLead">Fotoğrafını seç, ne yapacağına sonra karar ver.</p>
       </div>
-      <div class="tools">
-        <a class="tool main" href="%BASE_URL%donustur/" data-page-link="convert">
-          <i data-icon="image-plus"></i>
-          <h2><span data-i18n="convertTool">Dönüştür</span><i data-icon="arrow-right"></i></h2>
-          <p data-i18n="convertToolHint">Gideceği yere göre küçült veya formatını değiştir.</p>
-          <p class="places" data-i18n="convertToolPlaces">WhatsApp, e-posta, form, Instagram, web sitesi, baskı</p>
-        </a>
-        <a class="tool" href="%BASE_URL%meta/" data-page-link="meta">
-          <ul class="found" aria-hidden="true">
-            <li><i data-icon="map-pin"></i><s>41,0082 / 28,9784</s></li>
-            <li><i data-icon="calendar"></i><s>12.03.2026 14:05</s></li>
-            <li><i data-icon="camera"></i><s>iPhone 15</s></li>
-          </ul>
-          <h2><span data-i18n="metaTool">Meta Temizle</span><i data-icon="arrow-right"></i></h2>
-          <p data-i18n="metaToolHint">Fotoğrafın içindeki konum, tarih ve kamera bilgisini gör, istediğini sil.</p>
-        </a>
-        <a class="tool" href="%BASE_URL%kirp/" data-page-link="crop">
-          <div class="peek" aria-hidden="true">
-            <svg viewBox="0 0 320 120" preserveAspectRatio="xMidYMid slice"><path fill="#8fc3d6" d="M0 0h320v120H0z"/><circle cx="70" cy="38" r="15" fill="#fff3cf"/><path fill="#6d8aa0" d="M0 74q40-34 82-12 34-26 78-2 30-14 60 6v30H0z"/><path fill="#2f7389" d="M0 80h320v40H0z"/><path fill="#fffaf0" d="M214 22q34 30 28 56h-28z"/><path fill="#f2c9a0" d="M209 34q-24 24-27 44h27z"/><path fill="#8c3527" d="M172 82h82l-14 16h-54z"/></svg>
-            <b></b>
-          </div>
-          <h2><span data-i18n="cropTool">Kırp</span><i data-icon="arrow-right"></i></h2>
-          <p data-i18n="cropToolHint">İstediğin bölümü seç, gerisini kes.</p>
-        </a>
-      </div>
-      <p class="home-drop" data-i18n="homeDrop">Fotoğrafı bu sayfaya bırakırsan Dönüştür’de açılır.</p>
-    </main>
-
-    <main id="start" class="start" data-view="convert">
-      <div>
-        <h1 tabindex="-1" data-i18n="convertTool">Dönüştür</h1>
-        <p class="lead" data-i18n="convertLead">Gideceği yeri seç, gerisini Evir ayarlasın.</p>
-      </div>
-      <button class="picker" type="button" data-pick>
+      <button class="picker" type="button" data-first>
         <i data-icon="image-plus"></i>
         <strong data-i18n="pick">Fotoğraf seç</strong>
         <span data-i18n="pickHint">Bir veya birden fazla</span>
       </button>
       <div class="more">
-        <h2 data-i18n="goalsTitle">Ya da önce yerini seç</h2>
-        <div class="goals">
-          <button type="button" data-goal="whatsapp" aria-pressed="false" data-i18n="goalWhatsapp">WhatsApp</button>
-          <button type="button" data-goal="email" aria-pressed="false" data-i18n="goalEmail">E-posta</button>
-          <button type="button" data-goal="form" aria-pressed="false" data-i18n="goalForm">Başvuru formu</button>
-          <button type="button" data-goal="instagram" aria-pressed="false" data-i18n="goalInstagram">Instagram</button>
-          <button type="button" data-goal="website" aria-pressed="false" data-i18n="goalWebsite">Web sitesi</button>
-          <button type="button" data-goal="print" aria-pressed="false" data-i18n="goalPrint">Baskı</button>
+        <a id="resume" class="link" href="%BASE_URL%foto/duzenle/" data-page-link="edit" hidden></a>
+        <h2 data-i18n="firstTitle">Ya da önce işini seç</h2>
+        <div class="first">
+          <button type="button" data-first="crop"><i data-icon="crop"></i><strong data-i18n="cropTool">Kırp</strong><span data-i18n="cropShort">İstediğin bölümü seç</span></button>
+          <button type="button" data-first="fix"><i data-icon="sliders-horizontal"></i><strong data-i18n="fixTool">Düzelt</strong><span data-i18n="fixShort">Eğikliği gider, döndür</span></button>
+          <button type="button" data-first="convert"><i data-icon="image-down"></i><strong data-i18n="convertTool">Dönüştür</strong><span data-i18n="convertShort">Boyutunu, türünü değiştir</span></button>
+          <button type="button" data-first="meta"><i data-icon="map-pin"></i><strong data-i18n="metaTab">Meta</strong><span data-i18n="metaShort">Konumu, tarihi sil</span></button>
         </div>
-        <div class="privacy">
-          <i data-icon="shield-check"></i>
-          <p><strong class="promise" data-i18n="privacy">Dosyan cihazından çıkmaz.</strong><span class="promise-hint" data-i18n="privacyHint">Dönüştürme bu cihazda yapılır.</span></p>
-        </div>
-      </div>
-    </main>
-
-    <main id="work" class="work" data-view="convert" hidden>
-      <section class="files" aria-labelledby="files-title">
-        <h1 id="files-title" tabindex="-1"></h1>
-        <ul id="file-list" class="file-list"></ul>
-        <button class="add" type="button" data-pick><i data-icon="image-plus"></i><span data-i18n="addMore">Fotoğraf ekle</span></button>
-      </section>
-      <section id="target" class="target">
-        <fieldset id="goals">
-          <legend data-i18n="goalTitle">Nerede kullanacaksın?</legend>
-          <div class="cards">
-            <label><input type="radio" name="goal" value="whatsapp" checked /><i data-icon="message-circle"></i><span><strong data-i18n="goalWhatsapp">WhatsApp</strong><span data-i18n="goalWhatsappHint">Hızlı gider, her telefonda açılır</span></span><i class="tick" data-icon="check"></i></label>
-            <label><input type="radio" name="goal" value="email" /><i data-icon="mail"></i><span><strong data-i18n="goalEmail">E-posta</strong><span data-i18n="goalEmailHint">Eke sığacak kadar küçülür</span></span><i class="tick" data-icon="check"></i></label>
-            <label><input type="radio" name="goal" value="form" /><i data-icon="clipboard-list"></i><span><strong data-i18n="goalForm">Başvuru formu</strong><span data-i18n="goalFormHint">Verilen KB sınırının altına iner</span></span><i class="tick" data-icon="check"></i></label>
-            <label><input type="radio" name="goal" value="instagram" /><i data-icon="grid"></i><span><strong data-i18n="goalInstagram">Instagram</strong><span data-i18n="goalInstagramHint">Akışın genişliğine iner</span></span><i class="tick" data-icon="check"></i></label>
-            <label><input type="radio" name="goal" value="website" /><i data-icon="globe"></i><span><strong data-i18n="goalWebsite">Web sitesi</strong><span data-i18n="goalWebsiteHint">Sayfa daha hızlı açılır</span></span><i class="tick" data-icon="check"></i></label>
-            <label><input type="radio" name="goal" value="print" /><i data-icon="printer"></i><span><strong data-i18n="goalPrint">Baskı</strong><span data-i18n="goalPrintHint">Çözünürlüğü düşmez</span></span><i class="tick" data-icon="check"></i></label>
-          </div>
-          <div id="kb-panel" hidden>
-            <label for="kb" data-i18n="kbLabel">En fazla kaç KB olsun?</label>
-            <p class="kb-box"><input id="kb" type="text" inputmode="numeric" autocomplete="off" maxlength="6" value="200" aria-describedby="kb-error" /><strong>KB</strong></p>
-            <div class="chips">
-              <button type="button" data-kb="100">100</button>
-              <button type="button" data-kb="200">200</button>
-              <button type="button" data-kb="500">500</button>
-              <button type="button" data-kb="1000">1 MB</button>
-            </div>
-            <p id="kb-error" role="alert"></p>
-          </div>
-          <div id="web-panel" hidden>
-            <strong id="web-title" data-i18n="webFormat">Dosya türü</strong>
-            <p data-i18n="webFormatHint">WebP genelde daha küçük olur. Siten kabul etmezse JPG seç.</p>
-            <div class="chips" role="group" aria-labelledby="web-title">
-              <button type="button" data-web="webp">WebP</button>
-              <button type="button" data-web="jpg">JPG</button>
-            </div>
-          </div>
-          <div id="print-panel" hidden>
-            <strong id="paper-title" data-i18n="paperTitle">Baskı boyutu</strong>
-            <div class="chips" role="group" aria-labelledby="paper-title">
-              <button type="button" data-paper="10x15">10 × 15</button>
-              <button type="button" data-paper="13x18">13 × 18</button>
-              <button type="button" data-paper="a4">A4</button>
-            </div>
-            <p id="print-text" role="status"></p>
-          </div>
-          <div id="feed-panel" hidden>
-            <strong id="feed-title"></strong>
-            <p id="feed-text" role="status"></p>
-            <label class="check"><input id="add-space" type="checkbox" autocomplete="off" /><span data-i18n="addSpace">Kenarlara boşluk ekleyip sığdır</span></label>
-            <div id="space-colors" class="chips" role="group" data-i18n-label="spaceColor" hidden>
-              <button type="button" data-space="white" data-i18n="spaceWhite">Beyaz</button>
-              <button type="button" data-space="black" data-i18n="spaceBlack">Siyah</button>
-            </div>
-          </div>
-        </fieldset>
-        <fieldset id="formats" hidden>
-          <legend data-i18n="formatTitle">Hangi formatta kaydedelim?</legend>
-          <div class="cards">
-            <label><input type="radio" name="format" value="jpg" checked /><span><strong>JPG</strong><span data-i18n="jpgHint">Her yerde açılır. Saydam alanlar beyaz olur.</span></span><i class="tick" data-icon="check"></i></label>
-            <label><input type="radio" name="format" value="png" /><span><strong>PNG</strong><span data-i18n="pngHint">Kayıpsız, ama dosya büyük olabilir.</span></span><i class="tick" data-icon="check"></i></label>
-            <label><input type="radio" name="format" value="webp" /><span><strong>WebP</strong><span data-i18n="webpHint">JPG’den küçük. Yeni cihazlarda açılır.</span></span><i class="tick" data-icon="check"></i></label>
-            <label><input type="radio" name="format" value="avif" /><span><strong>AVIF</strong><span data-i18n="avifHint">Genelde en küçüğü. Hazırlaması uzun sürer.</span></span><i class="tick" data-icon="check"></i></label>
-          </div>
-        </fieldset>
-        <button id="toggle-target" class="link" type="button"></button>
-        <section id="metadata" aria-labelledby="strip-title">
-          <label class="switch"><strong id="strip-title" data-i18n="metaRemove">Meta verileri sil</strong><input id="strip" type="checkbox" autocomplete="off" role="switch" aria-describedby="meta-summary" /></label>
-          <p id="meta-summary" role="status"></p>
-          <p id="place-hidden" data-i18n="placeHiddenPhoto" hidden>Fotoğrafta konum kayıtlı ama Android onu Evir’e vermedi. Hazırlanan dosyada konum olmaz.</p>
-          <p id="whatsapp-place" data-i18n="whatsappPlace" hidden>WhatsApp, fotoğraf olarak gönderdiklerinden konumu genelde siler. Belge olarak gönderirsen konum da gider.</p>
-          <a id="to-clean" class="link" href="%BASE_URL%meta/" data-page-link="meta" data-i18n="metaPickSome">Tek tek seçmek için Meta Temizle</a>
-        </section>
-        <div class="actions">
-          <p id="plan" hidden></p>
-          <p id="place-stays" hidden><i data-icon="triangle-alert"></i><span data-i18n="placeStays">Konum dosyada kalacak.</span></p>
-          <p id="work-status" role="status"></p>
-          <p id="all-status" role="status"></p>
-          <p id="all-missing" class="quiet" hidden></p>
-          <p id="zip-hint" data-i18n="zipHint" hidden>Bitince hepsini ZIP olarak indirebilirsin.</p>
-          <button id="convert" class="cta" type="button"></button>
-          <div class="all-actions">
-            <button id="share-all" class="cta stop" type="button" hidden><i data-icon="share-2"></i><span data-i18n="shareAll">Hepsini paylaş</span></button>
-            <button id="save-all" class="cta" type="button" hidden><i data-icon="download"></i><span data-i18n="saveAll">Hepsini indir (ZIP)</span></button>
-          </div>
-          <p class="quiet" data-i18n="privacy">Dosyan cihazından çıkmaz.</p>
-        </div>
-      </section>
-    </main>
-
-    <main id="meta-start" class="start" data-view="meta">
-      <div>
-        <h1 tabindex="-1" data-i18n="metaTool">Meta Temizle</h1>
-        <p class="lead" data-i18n="metaLead">Fotoğrafın içinde ne yazdığını gör, istediğini sil. Görüntünün kalitesi değişmez.</p>
-      </div>
-      <button class="picker" type="button" data-pick>
-        <i data-icon="image-plus"></i>
-        <strong data-i18n="pick">Fotoğraf seç</strong>
-        <span data-i18n="pickHint">Bir veya birden fazla</span>
-      </button>
-      <div class="original">
-        <button class="link" type="button" data-pick-original data-i18n="pickOriginal">Dosyalardan seç</button>
-        <p data-i18n="pickOriginalHint">Android, seçilen fotoğrafların konumunu gizleyebilir. Dosyalardan seçmek bazı telefonlarda işe yarar.</p>
-      </div>
-      <div class="more">
-        <div class="privacy">
-          <i data-icon="shield-check"></i>
-          <p><strong class="promise" data-i18n="privacy">Dosyan cihazından çıkmaz.</strong><span class="promise-hint" data-i18n="metaPrivacyHint">Okuma ve silme bu cihazda yapılır.</span></p>
-        </div>
-      </div>
-    </main>
-
-    <main id="meta-work" class="work" data-view="meta" hidden>
-      <section class="files" aria-labelledby="meta-title">
-        <h1 id="meta-title" tabindex="-1"></h1>
-        <ul id="meta-list" class="file-list"></ul>
-        <button id="meta-add" class="add" type="button" data-pick><i data-icon="image-plus"></i><span data-i18n="addMore">Fotoğraf ekle</span></button>
-      </section>
-      <section id="meta-choose" class="target">
-        <div class="parts-head">
-          <h2 id="meta-parts-title" data-i18n="partsTitle">Silinecekleri seç</h2>
-          <button id="meta-all" class="link" type="button"></button>
-        </div>
-        <div id="meta-parts" class="parts" role="group" aria-labelledby="meta-parts-title">
-          <label class="check"><input type="checkbox" autocomplete="off" data-part="location" /><span><span data-i18n="partLocation">Konum</span><small></small></span><i data-icon="map-pin"></i></label>
-          <label class="check"><input type="checkbox" autocomplete="off" data-part="date" /><span><span data-i18n="partDate">Çekim tarihi</span><small></small></span><i data-icon="calendar"></i></label>
-          <label class="check"><input type="checkbox" autocomplete="off" data-part="camera" /><span><span data-i18n="partCamera">Telefon veya kamera modeli</span><small></small></span><i data-icon="camera"></i></label>
-          <label class="check"><input type="checkbox" autocomplete="off" data-part="other" /><span><span data-i18n="partOther">Diğer ayrıntılar</span><small></small></span><i data-icon="info"></i></label>
-        </div>
-        <p id="meta-none" role="status" hidden></p>
-        <div id="meta-hidden" class="hidden-place" hidden>
-          <i data-icon="map-pin-off"></i>
-          <div>
-            <p data-i18n="placeHiddenMeta">Fotoğrafta konum kayıtlı ama Android onu Evir’e vermedi. Burada kaydettiğin dosyada konum olmaz, telefondaki asıl fotoğrafta durur.</p>
-            <button id="meta-try-files" class="link" type="button" data-pick-original data-i18n="pickOriginalAgain">Dosyalardan seçmeyi dene</button>
-            <p id="meta-files-too" data-i18n="placeHiddenFiles" hidden>Bu telefonda Android konumu dosyalardan da vermiyor.</p>
-          </div>
-        </div>
-        <details id="meta-details" hidden>
-          <summary data-i18n="showEverything">Bütün bilgileri tek tek göster</summary>
-          <div id="meta-everything"></div>
-        </details>
-        <div class="actions">
-          <p id="meta-plan" role="status"></p>
-          <p id="meta-hint" hidden></p>
-          <button id="meta-remove" class="cta" type="button" data-i18n="removeChosen">Seçilenleri sil</button>
-          <p class="quiet" data-i18n="privacy">Dosyan cihazından çıkmaz.</p>
-        </div>
-      </section>
-      <section id="meta-done" class="target" aria-labelledby="meta-done-title" hidden>
-        <h2 id="meta-done-title"></h2>
-        <ul id="meta-changes" class="changes"></ul>
-        <button id="meta-convert" class="link" type="button" data-i18n="openInConvert">Dönüştür’de aç</button>
-        <button id="meta-again" class="link" type="button" data-i18n="changeChoice">Seçimi değiştir</button>
-        <div class="actions">
-          <p id="meta-status" role="status"></p>
-          <p id="meta-missing" class="quiet" hidden></p>
-          <div class="all-actions">
-            <button id="meta-share" class="cta stop" type="button" hidden><i data-icon="share-2"></i><span></span></button>
-            <button id="meta-save" class="cta" type="button" hidden><i data-icon="download"></i><span></span></button>
-          </div>
-          <p id="meta-original" class="quiet" data-i18n="originalStays">Yeni bir dosya kaydedilir, eskisi olduğu gibi kalır.</p>
-        </div>
-      </section>
-    </main>
-
-    <main id="crop-start" class="start" data-view="crop">
-      <div>
-        <h1 tabindex="-1" data-i18n="cropTool">Kırp</h1>
-        <p class="lead" data-i18n="cropLead">İstediğin bölümü seç, gerisini kes. Hazır ölçüler de var.</p>
-      </div>
-      <button class="picker" type="button" data-pick>
-        <i data-icon="image-plus"></i>
-        <strong data-i18n="pick">Fotoğraf seç</strong>
-        <span data-i18n="cropPickHint">Birden fazla seçersen tek tek kırparsın</span>
-      </button>
-      <div class="more">
         <div class="privacy">
           <i data-icon="shield-check"></i>
           <p><strong class="promise" data-i18n="privacy">Dosyan cihazından çıkmaz.</strong></p>
@@ -303,70 +81,225 @@
       </div>
     </main>
 
-    <main id="crop-work" class="work" data-view="crop" hidden>
-      <section class="crop-photo" aria-labelledby="crop-title">
-        <div class="crop-head">
-          <h1 id="crop-title" tabindex="-1" data-i18n="cropTool">Kırp</h1>
-          <button class="link" type="button" data-pick data-i18n="cropOther">Fotoğrafı değiştir</button>
+    <main id="editor" data-view="edit" hidden>
+      <div id="edit-bar">
+        <div id="edit-tabs" role="tablist" data-i18n-label="jobs">
+          <button id="tab-crop" type="button" role="tab" data-tab="crop" aria-controls="panel-crop"><i data-icon="crop"></i><span data-i18n="cropTool">Kırp</span></button>
+          <button id="tab-fix" type="button" role="tab" data-tab="fix" aria-controls="panel-fix"><i data-icon="sliders-horizontal"></i><span data-i18n="fixTool">Düzelt</span></button>
+          <button id="tab-convert" type="button" role="tab" data-tab="convert" aria-controls="panel-convert"><i data-icon="image-down"></i><span data-i18n="convertTool">Dönüştür</span></button>
+          <button id="tab-meta" type="button" role="tab" data-tab="meta" aria-controls="panel-meta"><i data-icon="map-pin"></i><span data-i18n="metaTab">Meta</span></button>
         </div>
-        <p id="crop-which" data-i18n="cropWhich" hidden>Hangisini kırpacaksın?</p>
-        <ul id="crop-strip" aria-labelledby="crop-which" hidden></ul>
-        <p id="crop-name" class="name"></p>
-        <p id="crop-details" class="details"></p>
-        <p id="crop-note" class="note" data-i18n="noteAnimated" hidden></p>
-        <div id="crop-stage">
-          <p id="crop-wait" role="status"></p>
-          <div id="crop-frame" hidden>
-            <canvas id="crop-view" role="img" data-i18n-label="cropView"></canvas>
-            <div id="crop-shade"><div id="crop-hole"></div></div>
-            <div id="crop-box" tabindex="0" role="group" data-i18n-label="cropArea"></div>
+        <button id="undo" type="button" data-i18n-label="undo"><i data-icon="undo-2"></i></button>
+      </div>
+      <section id="edit-photo" class="edit-photo" aria-labelledby="edit-title">
+        <div class="edit-line">
+          <div>
+            <h1 id="edit-title" tabindex="-1"></h1>
+            <p id="edit-about" class="details"></p>
+          </div>
+          <button id="take-out" class="link" type="button" data-i18n="takeOut">Çıkar</button>
+          <button id="edit-add" type="button"><i data-icon="image-plus"></i><span data-i18n="addShort">Ekle</span></button>
+        </div>
+        <ul id="edit-strip" class="strip" data-i18n-label="photosHere" hidden></ul>
+        <div id="edit-stage" class="stage">
+          <p id="edit-wait" class="wait" role="status"></p>
+          <div class="frame" hidden>
+            <canvas class="view" role="img" data-i18n-label="editView"></canvas>
+            <div class="lines" hidden></div>
+            <div class="shade"><div class="hole"></div></div>
+            <div class="area" tabindex="0" role="group" data-i18n-label="cropArea"></div>
           </div>
         </div>
-        <button id="crop-retry" class="link" type="button" data-i18n="retry" hidden>Yeniden dene</button>
-        <div id="crop-info" role="status" hidden><strong id="crop-size"></strong><span id="crop-advice"></span></div>
-        <div id="crop-bar" class="crop-bar">
-          <button id="crop-left" type="button" data-i18n-label="turnLeft"><i data-icon="rotate-ccw"></i><span data-i18n="left">Sola</span></button>
-          <button id="crop-right" type="button" data-i18n-label="turnRight"><i data-icon="rotate-cw"></i><span data-i18n="right">Sağa</span></button>
-          <button id="crop-reset" type="button"><i data-icon="undo-2"></i><span data-i18n="reset">Sıfırla</span></button>
-        </div>
+        <button id="edit-retry" class="link" type="button" data-i18n="retry" hidden>Yeniden dene</button>
+        <p id="edit-note" class="note" hidden></p>
       </section>
-      <section class="target">
-        <div id="crop-choices">
-          <h2 data-i18n="cropFor">Ne için kırpıyorsun?</h2>
-          <div class="kinds">
-            <button type="button" data-kind="free" aria-pressed="true" data-i18n="kindFree">Serbest</button>
-            <button type="button" data-kind="social" aria-pressed="false" data-i18n="kindSocial">Sosyal medya</button>
-            <button type="button" data-kind="print" aria-pressed="false" data-i18n="goalPrint">Baskı</button>
+      <section id="edit-jobs">
+        <section id="panel-crop" class="panel" role="tabpanel" aria-labelledby="tab-crop">
+          <div class="panel-head"><h2 data-i18n="cropFor">Ne için kırpıyorsun?</h2><button id="reset-crop" class="link" type="button" data-i18n="reset">Sıfırla</button></div>
+          <p class="scope for-one" hidden><i data-icon="image"></i><span data-i18n="onlyThis">Yalnızca seçili fotoğrafa uygulanır.</span></p>
+          <div class="size" role="status"><strong id="edit-size"></strong><span id="edit-advice"></span></div>
+          <div>
+            <div class="kinds">
+              <button type="button" data-kind="free" aria-pressed="true" data-i18n="kindFree">Serbest</button>
+              <button type="button" data-kind="social" aria-pressed="false" data-i18n="kindSocial">Sosyal medya</button>
+              <button type="button" data-kind="print" aria-pressed="false" data-i18n="goalPrint">Baskı</button>
+            </div>
+            <div class="presets" data-presets="free" hidden>
+              <button type="button" data-preset="free" aria-pressed="false"><span class="shape" aria-hidden="true"><em></em></span><span><strong data-i18n="presetFree">Serbest</strong><small data-i18n="presetFreeHint">İstediğin gibi</small></span></button>
+              <button type="button" data-preset="own" aria-pressed="false"><span class="shape" aria-hidden="true"><em></em></span><span><strong data-i18n="presetOwn">Fotoğrafın oranı</strong><small data-i18n="presetOwnHint">Biçimi değişmez</small></span></button>
+            </div>
+            <div class="presets" data-presets="social" hidden>
+              <button type="button" data-preset="profile" aria-pressed="false"><span class="shape" aria-hidden="true"><em></em></span><span><strong data-i18n="presetProfile">Profil fotoğrafı</strong><small data-i18n="presetProfileHint">Kare, 1:1</small></span></button>
+              <button type="button" data-preset="post" aria-pressed="false"><span class="shape" aria-hidden="true"><em></em></span><span><strong data-i18n="presetPost">Instagram gönderisi</strong><small data-i18n="presetPostHint">Dikey, 4:5</small></span></button>
+              <button type="button" data-preset="tallPost" aria-pressed="false"><span class="shape" aria-hidden="true"><em></em></span><span><strong data-i18n="presetTallPost">Uzun gönderi</strong><small data-i18n="presetTallPostHint">Instagram, 3:4</small></span></button>
+              <button type="button" data-preset="story" aria-pressed="false"><span class="shape" aria-hidden="true"><em></em></span><span><strong data-i18n="presetStory">Hikâye ve durum</strong><small data-i18n="presetStoryHint">Instagram, WhatsApp, 9:16</small></span></button>
+              <button type="button" data-preset="youtube" aria-pressed="false"><span class="shape" aria-hidden="true"><em></em></span><span><strong data-i18n="presetYoutube">YouTube kapağı</strong><small data-i18n="presetYoutubeHint">Yatay, 16:9</small></span></button>
+            </div>
+            <div class="presets" data-presets="print" hidden>
+              <button type="button" data-preset="10x15" aria-pressed="false"><span class="shape" aria-hidden="true"><em></em></span><span><strong>10 × 15 cm</strong><small data-i18n="preset10x15Hint">Klasik fotoğraf baskısı</small></span></button>
+              <button type="button" data-preset="13x18" aria-pressed="false"><span class="shape" aria-hidden="true"><em></em></span><span><strong>13 × 18 cm</strong><small data-i18n="preset13x18Hint">Çerçevelik baskı</small></span></button>
+              <button type="button" data-preset="a4" aria-pressed="false"><span class="shape" aria-hidden="true"><em></em></span><span><strong>A4</strong><small data-i18n="presetA4Hint">21 × 29,7 cm</small></span></button>
+            </div>
+            <button id="edit-paper" class="link" type="button" hidden></button>
           </div>
-          <div class="presets" data-presets="free" hidden>
-            <button type="button" data-preset="free" aria-pressed="false"><span class="shape" aria-hidden="true"><em></em></span><span><strong data-i18n="presetFree">Serbest</strong><small data-i18n="presetFreeHint">İstediğin gibi</small></span></button>
-            <button type="button" data-preset="own" aria-pressed="false"><span class="shape" aria-hidden="true"><em></em></span><span><strong data-i18n="presetOwn">Fotoğrafın oranı</strong><small data-i18n="presetOwnHint">Biçimi değişmez</small></span></button>
+        </section>
+        <section id="panel-fix" class="panel" role="tabpanel" aria-labelledby="tab-fix" hidden>
+          <div class="panel-head"><h2 data-i18n="fixTitle">Fotoğrafı düzelt</h2><button id="reset-fix" class="link" type="button" data-i18n="reset">Sıfırla</button></div>
+          <p class="scope for-one" hidden><i data-icon="image"></i><span data-i18n="onlyThis">Yalnızca seçili fotoğrafa uygulanır.</span></p>
+          <div class="tilt">
+            <p><label for="angle" data-i18n="tilt">Eğiklik</label><output id="degrees" for="angle"></output></p>
+            <button type="button" data-step="-0.5" data-i18n-label="tiltLeft"><i data-icon="minus"></i></button>
+            <div id="rail"><input id="angle" type="range" min="-15" max="15" step="0.1" value="0" autocomplete="off" /></div>
+            <button type="button" data-step="0.5" data-i18n-label="tiltRight"><i data-icon="plus"></i></button>
           </div>
-          <div class="presets" data-presets="social" hidden>
-            <button type="button" data-preset="profile" aria-pressed="false"><span class="shape" aria-hidden="true"><em></em></span><span><strong data-i18n="presetProfile">Profil fotoğrafı</strong><small data-i18n="presetProfileHint">Kare, 1:1</small></span></button>
-            <button type="button" data-preset="post" aria-pressed="false"><span class="shape" aria-hidden="true"><em></em></span><span><strong data-i18n="presetPost">Instagram gönderisi</strong><small data-i18n="presetPostHint">Dikey, 4:5</small></span></button>
-            <button type="button" data-preset="tallPost" aria-pressed="false"><span class="shape" aria-hidden="true"><em></em></span><span><strong data-i18n="presetTallPost">Uzun gönderi</strong><small data-i18n="presetTallPostHint">Instagram, 3:4</small></span></button>
-            <button type="button" data-preset="story" aria-pressed="false"><span class="shape" aria-hidden="true"><em></em></span><span><strong data-i18n="presetStory">Hikâye ve durum</strong><small data-i18n="presetStoryHint">Instagram, WhatsApp, 9:16</small></span></button>
-            <button type="button" data-preset="youtube" aria-pressed="false"><span class="shape" aria-hidden="true"><em></em></span><span><strong data-i18n="presetYoutube">YouTube kapağı</strong><small data-i18n="presetYoutubeHint">Yatay, 16:9</small></span></button>
+          <div class="crop-bar">
+            <button id="edit-left" type="button" data-i18n-label="turnLeft"><i data-icon="rotate-ccw"></i><span data-i18n="left">Sola</span></button>
+            <button id="edit-right" type="button" data-i18n-label="turnRight"><i data-icon="rotate-cw"></i><span data-i18n="right">Sağa</span></button>
+            <button id="mirror" type="button"><i data-icon="flip-horizontal-2"></i><span data-i18n="mirror">Aynala</span></button>
           </div>
-          <div class="presets" data-presets="print" hidden>
-            <button type="button" data-preset="10x15" aria-pressed="false"><span class="shape" aria-hidden="true"><em></em></span><span><strong>10 × 15 cm</strong><small data-i18n="preset10x15Hint">Klasik fotoğraf baskısı</small></span></button>
-            <button type="button" data-preset="13x18" aria-pressed="false"><span class="shape" aria-hidden="true"><em></em></span><span><strong>13 × 18 cm</strong><small data-i18n="preset13x18Hint">Çerçevelik baskı</small></span></button>
-            <button type="button" data-preset="a4" aria-pressed="false"><span class="shape" aria-hidden="true"><em></em></span><span><strong>A4</strong><small data-i18n="presetA4Hint">21 × 29,7 cm</small></span></button>
+          <p id="tilt-note" class="quiet"></p>
+        </section>
+        <section id="panel-convert" class="panel" role="tabpanel" aria-labelledby="tab-convert" hidden>
+          <div class="panel-head"><h2 id="purpose-title" data-i18n="goalTitle">Nerede kullanacaksın?</h2><button id="reset-convert" class="link" type="button" data-i18n="reset">Sıfırla</button></div>
+          <p class="scope for-all" hidden><i data-icon="images"></i><span></span></p>
+          <fieldset id="purposes" role="radiogroup" aria-labelledby="purpose-title">
+            <div class="cards">
+              <label><input type="radio" name="purpose" value="same" checked autocomplete="off" /><i data-icon="image"></i><span><strong data-i18n="purposeSame">Olduğu gibi</strong><span data-i18n="purposeSameHint">Boyutu ve türü değişmez</span></span><i class="tick" data-icon="check"></i></label>
+              <label><input type="radio" name="purpose" value="whatsapp" autocomplete="off" /><i data-icon="message-circle"></i><span><strong data-i18n="goalWhatsapp">WhatsApp</strong><span data-i18n="goalWhatsappHint">Hızlı gider, her telefonda açılır</span></span><i class="tick" data-icon="check"></i></label>
+              <label><input type="radio" name="purpose" value="email" autocomplete="off" /><i data-icon="mail"></i><span><strong data-i18n="goalEmail">E-posta</strong><span data-i18n="goalEmailHint">Eke sığacak kadar küçülür</span></span><i class="tick" data-icon="check"></i></label>
+              <label><input type="radio" name="purpose" value="form" autocomplete="off" /><i data-icon="clipboard-list"></i><span><strong data-i18n="goalForm">Başvuru formu</strong><span data-i18n="goalFormHint">Verilen KB sınırının altına iner</span></span><i class="tick" data-icon="check"></i></label>
+              <label><input type="radio" name="purpose" value="instagram" autocomplete="off" /><i data-icon="grid"></i><span><strong data-i18n="goalInstagram">Instagram</strong><span data-i18n="goalInstagramHint">Akışın genişliğine iner</span></span><i class="tick" data-icon="check"></i></label>
+              <label><input type="radio" name="purpose" value="website" autocomplete="off" /><i data-icon="globe"></i><span><strong data-i18n="goalWebsite">Web sitesi</strong><span data-i18n="goalWebsiteHint">Sayfa daha hızlı açılır</span></span><i class="tick" data-icon="check"></i></label>
+              <label><input type="radio" name="purpose" value="print" autocomplete="off" /><i data-icon="printer"></i><span><strong data-i18n="goalPrint">Baskı</strong><span data-i18n="goalPrintHint">Çözünürlüğü düşmez</span></span><i class="tick" data-icon="check"></i></label>
+              <label><input type="radio" name="purpose" value="format" autocomplete="off" /><i data-icon="file-cog"></i><span><strong data-i18n="purposeFormat">Yalnızca türü</strong><span data-i18n="purposeFormatHint">JPG, PNG, WebP veya AVIF olur</span></span><i class="tick" data-icon="check"></i></label>
+            </div>
+          </fieldset>
+          <div class="option" data-for="form" hidden>
+            <label for="form-kb" data-i18n="kbLabel">En fazla kaç KB olsun?</label>
+            <p class="kb-box"><input id="form-kb" type="text" inputmode="numeric" enterkeyhint="done" autocomplete="off" maxlength="6" value="200" aria-describedby="form-error" /><strong>KB</strong></p>
+            <div class="chips">
+              <button type="button" data-size="100">100</button>
+              <button type="button" data-size="200">200</button>
+              <button type="button" data-size="500">500</button>
+              <button type="button" data-size="1000">1 MB</button>
+            </div>
+            <p id="form-error" class="error" role="alert"></p>
           </div>
-          <button id="crop-paper" class="link" type="button" hidden></button>
+          <div class="option" data-for="format" hidden>
+            <strong id="type-title" data-i18n="webFormat">Dosya türü</strong>
+            <div class="chips" role="group" aria-labelledby="type-title">
+              <button type="button" data-type="jpg">JPG</button>
+              <button type="button" data-type="png">PNG</button>
+              <button type="button" data-type="webp">WebP</button>
+              <button type="button" data-type="avif">AVIF</button>
+            </div>
+            <p id="type-text" role="status"></p>
+          </div>
+          <div class="option" data-for="website" hidden>
+            <strong id="site-title" data-i18n="webFormat">Dosya türü</strong>
+            <p data-i18n="webFormatHint">WebP genelde daha küçük olur. Siten kabul etmezse JPG seç.</p>
+            <div class="chips two" role="group" aria-labelledby="site-title">
+              <button type="button" data-site="webp">WebP</button>
+              <button type="button" data-site="jpg">JPG</button>
+            </div>
+          </div>
+          <div class="option" data-for="print" hidden>
+            <strong id="sheet-title" data-i18n="paperTitle">Baskı boyutu</strong>
+            <div class="chips three" role="group" aria-labelledby="sheet-title">
+              <button type="button" data-sheet="10x15">10 × 15</button>
+              <button type="button" data-sheet="13x18">13 × 18</button>
+              <button type="button" data-sheet="a4">A4</button>
+            </div>
+            <p id="sheet-text" role="status"></p>
+          </div>
+          <div class="option" data-for="instagram" hidden>
+            <strong id="fill-title"></strong>
+            <p id="fill-text" role="status"></p>
+            <label class="check"><input id="form-space" type="checkbox" autocomplete="off" /><span data-i18n="addSpace">Kenarlara boşluk ekleyip sığdır</span></label>
+            <div id="fill-colors" class="chips two" role="group" data-i18n-label="spaceColor" hidden>
+              <button type="button" data-fill="white" data-i18n="spaceWhite">Beyaz</button>
+              <button type="button" data-fill="black" data-i18n="spaceBlack">Siyah</button>
+            </div>
+          </div>
+          <div id="tip" class="option" hidden>
+            <p id="tip-text"></p>
+            <button id="tip-go" class="link" type="button"></button>
+          </div>
+          <p id="convert-plan" role="status" hidden></p>
+          <p id="convert-place" class="quiet" data-i18n="whatsappPlace" hidden></p>
+        </section>
+        <section id="panel-meta" class="panel" role="tabpanel" aria-labelledby="tab-meta" hidden>
+          <div class="panel-head"><h2 id="inside-title" data-i18n="partsTitle">Silinecekleri seç</h2><button id="inside-all" class="link" type="button"></button></div>
+          <p class="scope for-all" hidden><i data-icon="images"></i><span></span></p>
+          <div id="inside-parts" class="parts" role="group" aria-labelledby="inside-title">
+            <label class="check"><input type="checkbox" autocomplete="off" data-inside="location" /><span><span data-i18n="partLocation">Konum</span><small></small></span><i data-icon="map-pin"></i></label>
+            <label class="check"><input type="checkbox" autocomplete="off" data-inside="date" /><span><span data-i18n="partDate">Çekim tarihi</span><small></small></span><i data-icon="calendar"></i></label>
+            <label class="check"><input type="checkbox" autocomplete="off" data-inside="camera" /><span><span data-i18n="partCamera">Telefon veya kamera modeli</span><small></small></span><i data-icon="camera"></i></label>
+            <label class="check"><input type="checkbox" autocomplete="off" data-inside="other" /><span><span data-i18n="partOther">Diğer ayrıntılar</span><small></small></span><i data-icon="info"></i></label>
+          </div>
+          <p id="inside-none" role="status" hidden></p>
+          <p id="inside-plan" role="status"></p>
+          <p id="inside-notes" class="quiet"></p>
+          <div id="inside-hidden" class="hidden-place" hidden>
+            <i data-icon="map-pin-off"></i>
+            <div>
+              <p id="inside-hidden-text"></p>
+              <button id="inside-try-files" class="link" type="button" data-pick-original data-i18n="pickOriginalAgain">Dosyalardan seçmeyi dene</button>
+              <p id="inside-files-too" data-i18n="placeHiddenFiles" hidden>Bu telefonda Android konumu dosyalardan da vermiyor.</p>
+            </div>
+          </div>
+          <details id="inside-details" hidden>
+            <summary data-i18n="showEverything">Bütün bilgileri tek tek göster</summary>
+            <div id="inside-everything"></div>
+          </details>
+        </section>
+      </section>
+      <div id="finish">
+        <div>
+          <p id="finish-plan"></p>
+          <p id="finish-note" role="status"></p>
         </div>
-        <div id="crop-finish">
-          <div class="metadata">
-            <label class="switch"><strong data-i18n="metaRemove">Meta verileri sil</strong><input id="crop-strip-meta" type="checkbox" autocomplete="off" role="switch" aria-describedby="crop-inside" /></label>
-            <p id="crop-inside" class="inside-text" role="status"></p>
-            <p id="crop-place-hidden" data-i18n="placeHiddenPhoto" hidden>Fotoğrafta konum kayıtlı ama Android onu Evir’e vermedi. Hazırlanan dosyada konum olmaz.</p>
-          </div>
-          <div class="actions">
-            <p id="crop-problem" role="alert"></p>
-            <button id="crop-go" class="cta" type="button"><i data-icon="crop"></i><span>Kırp</span></button>
-            <p class="quiet" data-i18n="privacy">Dosyan cihazından çıkmaz.</p>
-          </div>
+        <button id="prepare" class="cta" type="button"></button>
+        <progress id="finish-progress" data-i18n-label="preparing" hidden></progress>
+      </div>
+    </main>
+
+    <main id="done" data-view="done">
+      <section class="done-head">
+        <h1 id="done-title" tabindex="-1"></h1>
+        <p id="done-total" class="size-change"></p>
+        <p id="done-notes" class="quiet" hidden></p>
+        <ul id="done-strip" class="strip" data-i18n-label="photosHere" hidden></ul>
+      </section>
+      <section class="done-picture">
+        <div id="done-compare" class="compare" hidden>
+          <canvas class="after"></canvas>
+          <canvas class="before"></canvas>
+          <span data-i18n="before">Önce</span><span data-i18n="after">Sonra</span>
+          <b><i data-icon="chevrons-left-right"></i></b>
+          <input type="range" min="0" max="100" value="50" autocomplete="off" data-i18n-label="compareLabel" />
+        </div>
+        <p id="done-compare-error" class="quiet" hidden data-i18n="compareError">Karşılaştırma bu tarayıcıda gösterilemiyor.</p>
+        <img id="done-picture" alt="" hidden />
+      </section>
+      <section class="done-about">
+        <h2 id="done-name"></h2>
+        <p id="done-about" class="details"></p>
+        <p id="done-size" class="size-change"></p>
+        <div id="done-one" class="crop-bar" hidden>
+          <button id="done-share-one" type="button"><i data-icon="share-2"></i><span data-i18n="share">Paylaş</span></button>
+          <button id="done-save-one" type="button"><i data-icon="download"></i><span data-i18n="download">İndir</span></button>
+        </div>
+        <h3 id="done-what" data-i18n="whatChanged">Ne değişti?</h3>
+        <ul id="done-changes" class="changes"></ul>
+        <p id="done-tip" class="quiet" data-i18n="whatsappTip" hidden></p>
+        <p id="done-missing" class="quiet" hidden></p>
+        <p id="done-stays" class="quiet" data-i18n="originalStays">Yeni bir dosya kaydedilir, eskisi olduğu gibi kalır.</p>
+        <a class="link" href="%BASE_URL%foto/duzenle/" data-page-link="edit" data-up data-i18n="keepEditing">Değişiklik yapmaya devam et</a>
+        <div class="report-actions">
+          <p id="done-status" role="status"></p>
+          <button id="done-share" class="cta stop" type="button" hidden><i data-icon="share-2"></i><span></span></button>
+          <button id="done-save" class="cta" type="button" hidden><i data-icon="download"></i><span></span></button>
         </div>
       </section>
     </main>
@@ -374,70 +307,15 @@
     <input id="file-input" type="file" multiple hidden accept="image/*,.heic,.heif,.avif,.svg" />
     <p id="drop-hint" hidden data-i18n="dropHere">Buraya bırak</p>
 
-    <template id="file-row">
-      <li class="file">
-        <canvas class="thumb" width="112" height="112" aria-hidden="true"></canvas>
-        <div class="about">
-          <p class="name"></p>
-          <p class="details"></p>
-          <p class="inside" hidden></p>
-          <p class="note" hidden></p>
-          <p class="outcome" hidden></p>
-          <button class="explain link" type="button" hidden></button>
-        </div>
-        <button class="remove" type="button"><i data-icon="x"></i></button>
-        <button class="save" type="button" hidden></button>
-      </li>
-    </template>
-
-    <dialog id="report" aria-labelledby="report-title">
+    <dialog id="replace" aria-labelledby="replace-title">
       <div class="sheet">
         <div class="sheet-head">
-          <h2 id="report-title" tabindex="-1" autofocus></h2>
-          <button id="close-report" type="button" data-i18n-label="close"><i data-icon="x"></i></button>
+          <h2 id="replace-title" data-i18n="replaceTitle"></h2>
+          <button id="close-replace" type="button" data-i18n-label="close"><i data-icon="x"></i></button>
         </div>
-        <p id="report-name"></p>
-        <div id="compare">
-          <canvas id="after"></canvas>
-          <canvas id="before"></canvas>
-          <span data-i18n="before">Önce</span><span data-i18n="after">Sonra</span>
-          <b><i data-icon="chevrons-left-right"></i></b>
-          <input id="compare-slider" type="range" min="0" max="100" value="50" data-i18n-label="compareLabel" />
-        </div>
-        <p id="compare-error" class="quiet" hidden data-i18n="compareError">Karşılaştırma bu tarayıcıda gösterilemiyor.</p>
-        <p id="report-size"></p>
-        <h3 data-i18n="whatChanged">Ne değişti?</h3>
-        <ul id="changes" class="changes"></ul>
-        <p id="report-missing" class="quiet" hidden data-i18n="shareMissing">Bu tarayıcı fotoğraf paylaşamıyor. İndirip gönderebilirsin.</p>
-        <div class="report-actions">
-          <button id="share" class="cta stop" type="button"><i data-icon="share-2"></i><span data-i18n="share">Paylaş</span></button>
-          <button id="report-save" class="cta" type="button"><i data-icon="download"></i><span data-i18n="download">İndir</span></button>
-        </div>
-      </div>
-    </dialog>
-
-    <dialog id="crop-done" aria-labelledby="crop-done-title">
-      <div class="sheet">
-        <div class="sheet-head">
-          <h2 id="crop-done-title" tabindex="-1" autofocus data-i18n="readyAny"></h2>
-          <button id="close-crop-done" type="button" data-i18n-label="close"><i data-icon="x"></i></button>
-        </div>
-        <p id="crop-done-name"></p>
-        <img id="crop-result" alt="" />
-        <p id="crop-done-size"></p>
-        <ul id="crop-changes" class="changes"></ul>
-        <h3 data-i18n="cropNext">Bu fotoğrafla devam et</h3>
-        <div class="crop-bar">
-          <button id="crop-to-convert" type="button" data-i18n="openInConvert">Dönüştür’de aç</button>
-          <button id="crop-to-clean" type="button" data-i18n="openInClean">Meta Temizle’de aç</button>
-        </div>
-        <button id="crop-again" class="link" type="button" data-i18n="cropAgain">Kırpmayı değiştir</button>
-        <p id="crop-missing" class="quiet" hidden data-i18n="shareMissing">Bu tarayıcı fotoğraf paylaşamıyor. İndirip gönderebilirsin.</p>
-        <p class="quiet" data-i18n="originalStays">Yeni bir dosya kaydedilir, eskisi olduğu gibi kalır.</p>
-        <div class="report-actions">
-          <button id="crop-share" class="cta stop" type="button"><i data-icon="share-2"></i><span data-i18n="share">Paylaş</span></button>
-          <button id="crop-save" class="cta" type="button"><i data-icon="download"></i><span data-i18n="download">İndir</span></button>
-        </div>
+        <p data-i18n="replaceText"></p>
+        <button id="replace-stay" class="cta" type="button" autofocus data-i18n="resumeOne"></button>
+        <button id="replace-go" class="cta stop" type="button" data-i18n="replaceGo"></button>
       </div>
     </dialog>
 

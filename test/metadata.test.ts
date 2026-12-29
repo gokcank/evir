@@ -3,8 +3,9 @@ import type { InputType } from '../src/convert/types';
 import { cameraName, formatDate, formatPlace } from '../src/metadata/describe';
 import { adaptExif, buildExif, parseExif } from '../src/metadata/exif';
 import { isPrintJpeg } from '../src/metadata/jpeg';
-import { addDetails, CATEGORIES, carriedSize, cleanFile, contents, detailsToCarry, readMetadata, removeParts, type Remove } from '../src/metadata/metadata';
-import { listChanges, type Result, type Source } from '../src/report';
+import { addDetails, CATEGORIES, carriedSize, cleanFile, contents, detailsToCarry, readMetadata, REMOVE_ALL, REMOVE_NOTHING, removeParts, type Remove } from '../src/metadata/metadata';
+import { NO_ORDER } from '../src/prepare';
+import { listWork, type Result, type Source } from '../src/report';
 import photoAvif from './fixtures/photo.avif?inline';
 import photoHeic from './fixtures/photo.heic?inline';
 import photoJpg from './fixtures/photo.jpg?inline';
@@ -237,8 +238,8 @@ describe('carrying everything over', () => {
 
   it('keeps place, date and model when there is no room for the rest', () => {
     const found = readMetadata(files.jpeg!, 'jpeg')!;
-    const carried = detailsToCarry(files.jpeg!, 'jpeg', found, size, 1000)[0]!;
-    expect(detailsToCarry(files.jpeg!, 'jpeg', found, size, 1000).at(-1)).toEqual({ exif: null, xmp: null });
+    const carried = detailsToCarry(files.jpeg!, 'jpeg', found, size, { maxBytes: 1000 })[0]!;
+    expect(detailsToCarry(files.jpeg!, 'jpeg', found, size, { maxBytes: 1000 }).at(-1)).toEqual({ exif: null, xmp: null });
     expect(carried.xmp).toBeNull();
     const { location, ...rest } = parseExif(carried.exif!);
     expect(location).toEqual({ latitude: expect.closeTo(41 + 5 / 60, 6), longitude: expect.closeTo(-29.5, 6) });
@@ -303,22 +304,22 @@ describe('describing', () => {
   });
 });
 
-describe('listChanges', () => {
+describe('listWork', () => {
   const found = readMetadata(files.jpeg!, 'jpeg');
   const clean = { orientation: 1, settings: false, other: false };
   const source: Source = { type: 'heic', animated: false, size: [4000, 3000], metadata: found };
   const result: Result = {
-    blob: new Blob(), format: 'jpg', size: [2000, 1500], recompressed: true, flattened: false, keptAll: false, metadata: clean,
+    blob: new Blob(), format: 'jpg', size: [2000, 1500], recompressed: true, flattened: false, remove: REMOVE_ALL, metadata: clean,
   };
   const keys = (s: Partial<Source>, r: Partial<Result>) =>
-    listChanges({ ...source, ...s }, { ...result, ...r }, 'tr').map(({ key }) => key);
+    listWork({ ...source, ...s }, { ...result, ...r }, null, NO_ORDER, 'tr').map(({ key }) => key);
 
   it('names every change', () => {
     expect(keys({}, {})).toEqual([
       'repFormat', 'repResized', 'repCompressed', 'repLocationGone', 'repDateGone', 'repCameraGone', 'repSettingsGone', 'repOtherGone',
     ]);
     expect(keys({ type: 'png', animated: true, metadata: clean }, { flattened: true, size: [4000, 3000] })).toEqual([
-      'repFormat', 'repSameSize', 'repCompressed', 'repWhite', 'repFrame', 'repNoMetadata',
+      'repFormat', 'repSameSize', 'repSavedAgain', 'repWhite', 'repFrame', 'repNoMetadata',
     ]);
     expect(keys({ type: 'jpeg' }, { recompressed: false })).toEqual([
       'repUntouched', 'repLocationGone', 'repDateGone', 'repCameraGone', 'repSettingsGone', 'repOtherGone',
@@ -329,11 +330,11 @@ describe('listChanges', () => {
     expect(keys({}, { metadata: found })).toEqual([
       'repLocationKept', 'repFormat', 'repResized', 'repCompressed', 'repDateKept', 'repCameraKept', 'repSettingsKept', 'repOtherPartly',
     ]);
-    expect(keys({}, { keptAll: true })).toEqual([
+    expect(keys({}, { remove: REMOVE_NOTHING })).toEqual([
       'repFormat', 'repResized', 'repCompressed', 'repLocationLost', 'repDateLost', 'repCameraLost', 'repSettingsLost', 'repOtherLost',
     ]);
     expect(keys({}, { metadata: null })).toContain('repUnchecked');
     expect(keys({ metadata: null }, {})).toContain('repUnreadable');
-    expect(keys({ type: 'gif', metadata: null }, {})).toEqual(['repFormat', 'repResized', 'repCompressed']);
+    expect(keys({ type: 'gif', metadata: null }, {})).toContain('repUnreadable');
   });
 });

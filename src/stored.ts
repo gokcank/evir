@@ -1,19 +1,20 @@
 /** Contents of the chosen photos, by the file they came from. */
 const contents = new WeakMap<Blob, Promise<Blob>>();
-let copying: Promise<unknown> = Promise.resolve();
 
 /**
- * Copies chosen photos at once. Android can touch a file after it is chosen, for example while hiding its location,
- * and Chrome refuses to read a file that changed since then.
+ * Copies chosen photos at once. To hide a location, Android hands out temporary copies and may make them anew at any
+ * moment, most of all when memory is short, and Chrome refuses to read a file that changed since it was chosen. So all of
+ * them are opened right away instead of one after another; as streams, they never lie in the page's memory as a whole.
  */
 export function store(files: readonly Blob[]): void {
   for (const file of files) {
     if (contents.has(file)) continue;
-    const copy = copying.then(async () => new Blob([await file.arrayBuffer()], { type: file.type }));
+    const copy = new Response(file.stream()).blob().then((blob) => {
+      if (blob.size !== file.size) throw new Error('Incomplete copy');
+      return new Blob([blob], { type: file.type });
+    });
     // A file that can't be copied is read from where it is, so the tools report the problem as usual.
-    const content = copy.catch(() => file);
-    contents.set(file, content);
-    copying = content;
+    contents.set(file, copy.catch(() => file));
   }
 }
 

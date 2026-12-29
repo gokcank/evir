@@ -97,7 +97,7 @@ export function startFraming([width, height]: Size): Framing {
   };
 }
 
-export function withPreset(size: Size, framing: Framing, preset: Preset): Framing {
+export function withPreset<F extends Framing>(size: Size, framing: F, preset: Preset): F {
   const turned = turnedSize(size, framing.turns);
   // Paper starts out the way the photo lies, and stays as the user turned it while they compare papers.
   const upright = isPaper(framing.preset) ? framing.upright : turned[1] > turned[0];
@@ -105,14 +105,14 @@ export function withPreset(size: Size, framing: Framing, preset: Preset): Framin
   return { ...framing, preset, upright, area: shape ? fitShape(turned, framing.area, shape) : framing.area };
 }
 
-export function withPaperTurned(size: Size, framing: Framing): Framing {
+export function withPaperTurned<F extends Framing>(size: Size, framing: F): F {
   const turned = turnedSize(size, framing.turns);
   const upright = !framing.upright;
   return { ...framing, upright, area: fitShape(turned, framing.area, shapeOf(framing.preset, turned, upright)!) };
 }
 
 /** Turns the photo a quarter with the chosen part on it. A shape that has to stay upright is fitted again. */
-export function withTurn(size: Size, framing: Framing, right: boolean): Framing {
+export function withTurn<F extends Framing>(size: Size, framing: F, right: boolean): F {
   const [width, height] = turnedSize(size, framing.turns);
   const { x, y, w, h } = framing.area;
   const area = right ? { x: height - y - h, y: x, w: h, h: w } : { x: y, y: width - x - w, w: h, h: w };

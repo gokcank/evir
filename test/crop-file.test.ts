@@ -1,8 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import type { InputType } from '../src/convert/types';
 import { croppedExif, parseExif } from '../src/metadata/exif';
-import { addDetails, detailsForCrop, readMetadata } from '../src/metadata/metadata';
-import { listCropChanges, type Result, type Source } from '../src/report';
+import { addDetails, detailsToCarry, readMetadata, REMOVE_ALL, REMOVE_NOTHING } from '../src/metadata/metadata';
+import type { Preset } from '../src/crop';
+import { NO_EDIT } from '../src/edit';
+import { startLook } from '../src/look';
+import { NO_ORDER } from '../src/prepare';
+import { listWork, type Result, type Source } from '../src/report';
 import photoAvif from './fixtures/photo.avif?inline';
 import photoHeic from './fixtures/photo.heic?inline';
 import photoJpg from './fixtures/photo.jpg?inline';
@@ -33,7 +37,7 @@ function withMakerBlock(secret: number[]): Uint8Array {
 describe('details of a cropped photo', () => {
   it.each(Object.keys(files) as InputType[])('go along from %s', (type) => {
     const found = readMetadata(files[type]!, type);
-    const details = detailsForCrop(files[type]!, type, found, SIZE);
+    const details = detailsToCarry(files[type]!, type, found, SIZE, { edited: true })[0]!;
     const made = addDetails(files.jpeg!, 'jpg', details);
     expect(readMetadata(made, 'jpeg')).toMatchObject({ location: found!.location, date: found!.date, model: 'iPhone 15', orientation: 1 });
   });
@@ -56,7 +60,7 @@ describe('details of a cropped photo', () => {
   it('leave out captions that show or describe the whole picture', () => {
     const xmpOf = (xmp: string) => {
       const bytes = addDetails(files.jpeg!, 'jpg', { exif: null, xmp: new TextEncoder().encode(xmp) });
-      return detailsForCrop(bytes, 'jpeg', readMetadata(bytes, 'jpeg'), SIZE).xmp;
+      return detailsToCarry(bytes, 'jpeg', readMetadata(bytes, 'jpeg'), SIZE, { edited: true })[0]!.xmp;
     };
     expect(xmpOf('<a dc:title="deniz"/>')).not.toBeNull();
     for (const part of ['<xmpGImg:image>/9j/4AAQ', '<xmp:Thumbnails>', 'mwg-rs:Regions', 'GPano:FullPanoWidthPixels', 'GDepth:Data']) {
@@ -69,40 +73,44 @@ describe('details of a cropped photo', () => {
       for (let at = 0; at < bytes.length; at += 5) {
         const broken = bytes.slice();
         broken[at] = broken[at]! ^ 0xff;
-        expect(() => detailsForCrop(broken, type, readMetadata(broken, type), SIZE)).not.toThrow();
+        expect(() => detailsToCarry(broken, type, readMetadata(broken, type), SIZE, { edited: true })).not.toThrow();
       }
     }
   });
 });
 
-describe('listCropChanges', () => {
+describe('what is said about a cropped photo', () => {
   const metadata = readMetadata(files.jpeg!, 'jpeg');
   const none = { orientation: 1, settings: false, other: false };
   const source: Source = { type: 'jpeg', animated: false, size: [4000, 3000], metadata };
-  const result = (rest: Partial<Result>): Result =>
-    ({ blob: new Blob(), format: 'jpg', size: [2000, 3000], recompressed: true, flattened: false, keptAll: true, metadata, ...rest });
-  const keys = (...args: Parameters<typeof listCropChanges>) => listCropChanges(...args).map(({ key }) => key);
+  /** Keeps `width` of the 4000 pixels. */
+  const list = (width: number, rest: Partial<Result>, preset: Preset = 'free', turns = 0) => {
+    const result: Result = {
+      blob: new Blob(), format: 'jpg', size: [width, 3000], recompressed: true, flattened: false, remove: REMOVE_NOTHING, metadata, ...rest,
+    };
+    const look = { ...startLook(source.size), preset };
+    return listWork(source, result, look, { ...NO_ORDER, edit: { ...NO_EDIT, turns, crop: { x: 0, y: 0, w: width, h: 3000 } } }, 'tr');
+  };
+  const keys = (...args: Parameters<typeof list>) => list(...args).map(({ key }) => key);
 
   it('starts with a place that is still inside', () => {
-    expect(keys(source, result({}), { preset: 'free', turns: 1 }, 'tr').slice(0, 4))
-      .toEqual(['repLocationKept', 'repCropped', 'repTurnedRight', 'repSavedAgain']);
+    expect(keys(2000, {}).slice(0, 3)).toEqual(['repLocationKept', 'repCropped', 'repSavedAgain']);
   });
 
   it('says how much was cut and never rounds a narrow edge to nothing', () => {
-    const [change] = listCropChanges(source, result({ metadata: none, keptAll: false }), { preset: 'free', turns: 0 }, 'tr');
-    expect(change!.values!.part).toBe('%50');
-    expect(listCropChanges(source, result({ size: [3999, 3000], metadata: none }), { preset: 'free', turns: 0 }, 'tr')[0]!.values!.part).toBe('%1');
-    expect(keys(source, result({ size: [4000, 3000], recompressed: false }), { preset: 'free', turns: 0 }, 'tr')).toEqual(expect.arrayContaining(['repNothingCut', 'repUntouched']));
+    expect(list(2000, { metadata: none, remove: REMOVE_ALL })[0]!.values!.part).toBe('%50');
+    expect(list(3999, { metadata: none })[0]!.values!.part).toBe('%1');
+    expect(keys(4000, { recompressed: false })).not.toContain('repCropped');
   });
 
   it('names the place it is for and warns when it is too small', () => {
-    expect(keys(source, result({ size: [800, 1000] }), { preset: 'post', turns: 0 }, 'tr')).toEqual(expect.arrayContaining(['presetPost', 'cropFeedSmall']));
-    expect(keys(source, result({}), { preset: '10x15', turns: 0 }, 'tr')).toContain('repPrintSharp');
+    expect(keys(2000, { size: [800, 1000] }, 'post')).toEqual(expect.arrayContaining(['presetPost', 'cropFeedSmall']));
+    expect(keys(2000, {}, '10x15')).toContain('repPrintSharp');
   });
 
   it('tells removed, lost and partly kept details apart', () => {
-    expect(keys(source, result({ metadata: none, keptAll: false }), { preset: 'free', turns: 0 }, 'tr')).toEqual(expect.arrayContaining(['repLocationGone', 'repDateGone']));
-    expect(keys(source, result({ metadata: none }), { preset: 'free', turns: 0 }, 'tr')).toContain('repLocationLost');
-    expect(keys(source, result({ trimmed: true }), { preset: 'free', turns: 0 }, 'tr')).toContain('repSettingsPartly');
+    expect(keys(2000, { metadata: none, remove: REMOVE_ALL })).toEqual(expect.arrayContaining(['repLocationGone', 'repDateGone']));
+    expect(keys(2000, { metadata: none })).toContain('repLocationLost');
+    expect(keys(2000, { trimmed: true })).toContain('repSettingsPartly');
   });
 });

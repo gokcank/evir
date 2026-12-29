@@ -53,11 +53,14 @@ describe('page', () => {
     }
   });
 
-  it('offers every goal on both screens', () => {
-    for (const goal of GOALS) {
-      expect(html).toContain(`data-goal="${goal}"`);
-      expect(html).toContain(`name="goal" value="${goal}"`);
-    }
+  it('offers every goal', () => {
+    for (const goal of GOALS) expect(html).toContain(`name="purpose" value="${goal}"`);
+  });
+
+  it('has no text that nothing uses', () => {
+    const code = html + Object.values(import.meta.glob<string>(['../src/**/*.ts', '!../src/i18n.ts', '../tools/*.ts'], { query: '?raw', import: 'default', eager: true })).join();
+    const unused = Object.keys(messages.tr).filter((key) => !new RegExp(`['".]${key}\\b`).test(code));
+    expect(unused).toEqual([]);
   });
 
   it('offers every palette and reads the same storage key as the app', () => {
