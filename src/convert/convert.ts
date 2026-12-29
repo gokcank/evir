@@ -1,6 +1,7 @@
 import type { Size } from '../crop';
 import { editedSize, editMatrix, type Edit } from '../edit';
 import type { Placement } from '../frame';
+import { applyLight, type Light } from '../light';
 import { decodeHeic, encodeWithEngine } from './engine';
 import { fit, sizeWithin, type Fitted, type Limits } from './fit';
 import { ConvertError, type InputType, type OutputFormat } from './types';
@@ -191,6 +192,19 @@ export function drawEdited(source: HTMLCanvasElement, edit: Edit): HTMLCanvasEle
   context.setTransform(...editMatrix(size, edit));
   context.drawImage(source, 0, 0);
   return picture;
+}
+
+/** Changes light and colour, a strip at a time: that keeps memory low, and in between the page can answer. */
+export async function adjustLight(canvas: HTMLCanvasElement, light: Light, signal?: AbortSignal): Promise<void> {
+  const context = canvas.getContext('2d')!;
+  const rows = 256;
+  for (let top = 0; top < canvas.height; top += rows) {
+    const strip = context.getImageData(0, top, canvas.width, Math.min(rows, canvas.height - top));
+    applyLight(strip.data, light);
+    context.putImageData(strip, 0, top);
+    await new Promise((resolve) => { setTimeout(resolve); });
+    signal?.throwIfAborted();
+  }
 }
 
 /** Saves a JPG that stays within the limits. */

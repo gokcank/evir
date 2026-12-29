@@ -19,6 +19,9 @@ export const formatPercent = (ratio: number, lang: Lang) =>
 export const formatAngle = (angle: number, lang: Lang) =>
   `${new Intl.NumberFormat(lang, { minimumFractionDigits: 1, maximumFractionDigits: 1, signDisplay: 'exceptZero' }).format(angle)}°`;
 
+/** "+20", "-5" or "0". */
+export const formatSigned = (value: number, lang: Lang) => new Intl.NumberFormat(lang, { signDisplay: 'exceptZero' }).format(value);
+
 const splitName = (name: string): [string, string] => {
   const dot = name.lastIndexOf('.');
   return dot > 0 ? [name.slice(0, dot), name.slice(dot + 1)] : [name, ''];

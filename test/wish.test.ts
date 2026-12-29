@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { withPreset, type Size } from '../src/crop';
+import { withPreset, type Preset, type Size } from '../src/crop';
 import { editedSize } from '../src/edit';
 import { feedCrop } from '../src/frame';
 import { startLook, toEdit, withAngle } from '../src/look';
@@ -29,6 +29,18 @@ describe('orderFor', () => {
     expect(order({ purpose: 'format', format: 'avif', addSpace: true })).toMatchObject({ format: 'avif', limits: {}, feed: null, paper: null });
   });
 
+  it('passes on the size on paper that a photo was cut to', () => {
+    const cut = (preset: Preset, parts: Partial<Wish> = {}) => orderFor(wish(parts), WIDE, withPreset(WIDE, startLook(WIDE), preset), 1);
+    expect(cut('10x15').print).toEqual([15, 10]);
+    expect(cut('id').print).toEqual([5, 6]);
+    expect(cut('cm:4.5x6').print).toEqual([4.5, 6]);
+    expect(cut('post').print).toBeNull();
+    expect(cut('us').limits).toEqual({ maxSide: 1200 });
+    expect(cut('us', { purpose: 'form', kb: '240' }).limits).toEqual({ maxBytes: 240_000, maxSide: 1200 });
+    expect(cut('id', { purpose: 'print' }).paper).toBeNull();
+    expect(cut('13x18', { purpose: 'print' }).paper).toBe('10x15');
+  });
+
   it('knows when the KB cannot be used', () => {
     expect(['', '5', '12a', '99999999'].map((kb) => isUsable(wish({ purpose: 'form', kb })))).toEqual([false, false, false, false]);
     expect(isUsable(wish({ purpose: 'form', kb: ' 200 ' }))).toBe(true);
@@ -37,7 +49,11 @@ describe('orderFor', () => {
 });
 
 describe('adviseCrop', () => {
-  const advise = (parts: Partial<Wish>, size: Size, look = startLook(size)) => adviseCrop(wish(parts), size, look)?.preset ?? null;
+  it('leaves a photo for a document alone', () => {
+    expect(adviseCrop('en', wish({ purpose: 'print' }), WIDE, withPreset(WIDE, startLook(WIDE), 'id'))).toBeNull();
+  });
+
+  const advise = (parts: Partial<Wish>, size: Size, look = startLook(size)) => adviseCrop('en', wish(parts), size, look)?.preset ?? null;
 
   it('speaks up only where a cut helps', () => {
     const feed = { purpose: 'instagram' } as const;

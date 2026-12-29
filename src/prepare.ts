@@ -1,17 +1,20 @@
-import { addSpace, decode, drawEdited, encode, encodeWithin, hasTransparency, release, shrinkTo } from './convert/convert';
+import { addSpace, adjustLight, decode, drawEdited, encode, encodeWithin, hasTransparency, release, shrinkTo } from './convert/convert';
 import type { Limits } from './convert/fit';
 import { ConvertError, MIME, READ_AS, type FileFormat, type InputType, type OutputFormat } from './convert/types';
-import { editedSize, isEdited, NO_EDIT, type Edit } from './edit';
+import { paintCovers } from './cover';
+import { editedSize, isEdited, isReshaped, NO_EDIT, type Edit } from './edit';
 import { feedCrop, placeInFeed } from './frame';
 import { INSTAGRAM_WIDTH } from './goals';
+import { isLit } from './light';
 import type { Bytes } from './metadata/bytes';
 import type { Remove } from './metadata/exif';
-import { isPrintJpeg } from './metadata/jpeg';
+import { isPrintJpeg, sizeJpeg } from './metadata/jpeg';
 import {
   addDetails, carriedSize, cleanedFormat, cleanFile, detailsToCarry, holdsAny, isGone, readMetadata, REMOVE_NOTHING, removeParts, removesAll,
   removesAny,
 } from './metadata/metadata';
-import type { Paper } from './print';
+import { sizePng } from './metadata/png';
+import { dpiAt, type Paper, type PrintSize } from './print';
 import type { Result, Source, Space } from './report';
 import { stored } from './stored';
 
@@ -27,10 +30,11 @@ export interface Order {
   feed: { space: Space | null } | null;
   /** Set when the photo is going to be printed. */
   paper: Paper | null;
+  /** The size on paper that the photo was cut to, to be written in the file. */
+  print: PrintSize | null;
 }
 
-export const NO_ORDER: Order = { edit: NO_EDIT, format: null, limits: {}, remove: REMOVE_NOTHING, feed: null, paper: null };
-
+export const NO_ORDER: Order = { edit: NO_EDIT, format: null, limits: {}, remove: REMOVE_NOTHING, feed: null, paper: null, print: null };
 
 /** Types that browsers cannot write become the closest one that opens everywhere. */
 const SAVED_AS: Record<InputType, OutputFormat> = {
@@ -61,9 +65,12 @@ export const losesMotion = (source: Source, order: Order) =>
 /** The space to put around the photo, if the feed would cut it otherwise. */
 const spaceFor = (size: [number, number], { feed }: Order) => (feed && feedCrop(size) ? feed.space : null);
 
+/** Only these two say how large they are on paper. */
+const SIZERS: Partial<Record<FileFormat, (bytes: Bytes, dpi: number) => Bytes>> = { jpg: sizeJpeg, png: sizePng };
+
 /** Nothing was asked for, or there is nothing to remove, so the photo can stay the very file it is. */
 export function staysAsIs(source: Source, order: Order): boolean {
-  if (changesPicture(source, order)) return false;
+  if (changesPicture(source, order) || (order.print && SIZERS[savedAs(source, order)])) return false;
   return !removesAny(order.remove) || (!!source.metadata && !holdsAny(source.metadata));
 }
 
@@ -91,19 +98,25 @@ function reuse(bytes: Bytes, source: Source, { edit, format, limits, remove, fee
 
 /**
  * Makes the new file. It always starts from the original, so preparing again after a change never adds up the losses.
- * The order is fixed: edit, make room for the feed, shrink, compress, add the details that stay.
+ * The order is fixed: cover, cut and turn, light and colour, make room for the feed, shrink, compress, add the details that stay.
  */
 export async function prepare(file: Blob, source: Source, order: Order, signal: AbortSignal): Promise<Result> {
-  const { edit, limits, remove, paper } = order;
+  const { edit, limits, remove, paper, print } = order;
   const kept = savedAs(source, order);
   const format = redrawnAs(source, order);
-  const edited = isEdited(source.size, edit);
+  const reshaped = isReshaped(source.size, edit);
   const whole = editedSize(source.size, edit);
   const space = spaceFor(whole, order);
   const shape: Pick<Result, 'cropped' | 'framed' | 'paper'> = { cropped: order.feed && !space ? feedCrop(whole) : null, paper };
-  const finish = (bytes: Bytes, rest: Pick<Result, 'size' | 'recompressed' | 'flattened' | 'trimmed'>, type: FileFormat = format): Result => ({
-    ...rest, ...shape, remove, format: type, blob: new Blob([bytes], { type: MIME[type] }), metadata: readMetadata(bytes, READ_AS[type]),
-  });
+  const finish = (bytes: Bytes, rest: Pick<Result, 'size' | 'recompressed' | 'flattened' | 'trimmed'>, type: FileFormat = format): Result => {
+    const dpi = print && dpiAt(rest.size, print); // None when space around the photo gave it another shape.
+    const sized = dpi ? SIZERS[type]?.(bytes, dpi) : undefined;
+    const written = sized ?? bytes;
+    return {
+      ...rest, ...shape, remove, format: type, blob: new Blob([written], { type: MIME[type] }), metadata: readMetadata(written, READ_AS[type]),
+      ...(sized && { sized: true }),
+    };
+  };
 
   const original = await stored(file);
   if (source.type === READ_AS[kept] && !space) {
@@ -119,8 +132,10 @@ export async function prepare(file: Blob, source: Source, order: Order, signal: 
   };
   try {
     signal.throwIfAborted();
-    // Covering a part belongs before this, light and colour behind it.
-    if (edited) replace(drawEdited(picture, edit));
+    // Before anything else, so that nothing made from here on has ever seen what is under it.
+    if (edit.covers.length) paintCovers(picture.getContext('2d')!, picture, source.size, edit.covers);
+    if (reshaped) replace(drawEdited(picture, edit));
+    if (isLit(edit.light)) await adjustLight(picture, edit.light, signal);
     const flattened = format === 'jpg' && source.type !== 'jpeg' && hasTransparency(picture);
     if (space) {
       const placement = placeInFeed(whole, INSTAGRAM_WIDTH);
@@ -131,7 +146,7 @@ export async function prepare(file: Blob, source: Source, order: Order, signal: 
 
     const bytes = new Uint8Array(await original.arrayBuffer());
     const choices = (size: [number, number]) =>
-      detailsToCarry(bytes, source.type, source.metadata, size, { remove, edited, maxBytes: limits.maxBytes });
+      detailsToCarry(bytes, source.type, source.metadata, size, { remove, edited: reshaped || edit.covers.length > 0, maxBytes: limits.maxBytes });
     const pack = async (blob: Blob, size: [number, number], choice: number): Promise<Result> => {
       const made = new Uint8Array(await blob.arrayBuffer());
       const { trimmed, ...details } = choices(size)[choice]!;

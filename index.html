@@ -4,7 +4,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <title>Evir: fotoğrafların için ücretsiz araçlar</title>
-    <meta name="description" content="Fotoğraflarını hiçbir yere yüklemeden, kendi cihazında kırp, düzelt, dönüştür ve içindeki bilgileri sil. Ücretsiz ve reklamsız." />
+    <meta name="description" content="Fotoğraflarını hiçbir yere yüklemeden, kendi cihazında kırp, düzelt, bir yerini gizle, dönüştür ve içindeki bilgileri sil. Ücretsiz ve reklamsız." />
     <meta name="theme-color" content="#f5f6f1" />
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
     <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png" />
@@ -41,7 +41,7 @@
       <section class="tool main group">
         <i data-icon="images"></i>
         <h2><a href="%BASE_URL%foto/" data-page-link="photo" data-i18n="photoTools">Fotoğraf Araçları</a><i data-icon="arrow-right"></i></h2>
-        <p data-i18n="photoToolsHint">Fotoğrafını bir kez seç; kırp, düzelt, dönüştür, içindeki bilgileri sil.</p>
+        <p data-i18n="photoToolsHint">Fotoğrafını bir kez seç; kırp, düzelt, bir yerini gizle, dönüştür, içindeki bilgileri sil.</p>
       </section>
       <p class="home-drop" data-i18n="homeDrop">Fotoğrafı bu sayfaya da bırakabilirsin.</p>
       <ul class="trust">
@@ -66,11 +66,13 @@
         <span data-i18n="pickHint">Bir veya birden fazla</span>
       </button>
       <div class="more">
+        <div id="from-files" class="quiet" hidden><p data-i18n="fromFiles">Galeriden gelen bir fotoğraf okunamadığı için artık dosya listesi açılıyor. Birden fazla seçmek için birine basılı tut.</p><button id="pick-gallery" class="link" type="button" data-i18n="pickGallery">Galeriden seç</button></div>
         <a id="resume" class="link" href="%BASE_URL%foto/duzenle/" data-page-link="edit" hidden></a>
         <h2 data-i18n="firstTitle">Ya da önce işini seç</h2>
         <div class="first">
           <button type="button" data-first="crop"><i data-icon="crop"></i><strong data-i18n="cropTool">Kırp</strong><span data-i18n="cropShort">İstediğin bölümü seç</span></button>
-          <button type="button" data-first="fix"><i data-icon="sliders-horizontal"></i><strong data-i18n="fixTool">Düzelt</strong><span data-i18n="fixShort">Eğikliği gider, döndür</span></button>
+          <button type="button" data-first="fix"><i data-icon="sliders-horizontal"></i><strong data-i18n="fixTool">Düzelt</strong><span data-i18n="fixShort">Eğikliği gider, ışığı ayarla</span></button>
+          <button type="button" data-first="hide"><i data-icon="eye-off"></i><strong data-i18n="hideTool">Gizle</strong><span data-i18n="hideShort">Plakayı, yüzü kapat</span></button>
           <button type="button" data-first="convert"><i data-icon="image-down"></i><strong data-i18n="convertTool">Dönüştür</strong><span data-i18n="convertShort">Boyutunu, türünü değiştir</span></button>
           <button type="button" data-first="meta"><i data-icon="map-pin"></i><strong data-i18n="metaTab">Meta</strong><span data-i18n="metaShort">Konumu, tarihi sil</span></button>
         </div>
@@ -86,6 +88,7 @@
         <div id="edit-tabs" role="tablist" data-i18n-label="jobs">
           <button id="tab-crop" type="button" role="tab" data-tab="crop" aria-controls="panel-crop"><i data-icon="crop"></i><span data-i18n="cropTool">Kırp</span></button>
           <button id="tab-fix" type="button" role="tab" data-tab="fix" aria-controls="panel-fix"><i data-icon="sliders-horizontal"></i><span data-i18n="fixTool">Düzelt</span></button>
+          <button id="tab-hide" type="button" role="tab" data-tab="hide" aria-controls="panel-hide"><i data-icon="eye-off"></i><span data-i18n="hideTool">Gizle</span></button>
           <button id="tab-convert" type="button" role="tab" data-tab="convert" aria-controls="panel-convert"><i data-icon="image-down"></i><span data-i18n="convertTool">Dönüştür</span></button>
           <button id="tab-meta" type="button" role="tab" data-tab="meta" aria-controls="panel-meta"><i data-icon="map-pin"></i><span data-i18n="metaTab">Meta</span></button>
         </div>
@@ -105,23 +108,27 @@
           <p id="edit-wait" class="wait" role="status"></p>
           <div class="frame" hidden>
             <canvas class="view" role="img" data-i18n-label="editView"></canvas>
-            <div class="lines" hidden></div>
+            <span class="first-look" data-i18n="firstLook" hidden>İlk hâli</span><div class="lines" hidden></div>
+            <div class="covers" hidden></div>
             <div class="shade"><div class="hole"></div></div>
-            <div class="area" tabindex="0" role="group" data-i18n-label="cropArea"></div>
+            <div class="area" tabindex="0" role="group" data-i18n-label="cropArea"><div class="face" hidden><i></i><b data-i18n="faceTop">Baş</b><b data-i18n="faceChin">Çene</b></div></div>
           </div>
         </div>
+        <button id="edit-files" class="cta" type="button" data-pick-original data-i18n="pickFiles" hidden>Dosyalardan seç</button>
+        <p id="edit-camera" class="quiet" data-i18n="cameraNote" hidden>Kamera izni istenirse reddedebilirsin.</p>
         <button id="edit-retry" class="link" type="button" data-i18n="retry" hidden>Yeniden dene</button>
         <p id="edit-note" class="note" hidden></p>
       </section>
       <section id="edit-jobs">
         <section id="panel-crop" class="panel" role="tabpanel" aria-labelledby="tab-crop">
           <div class="panel-head"><h2 data-i18n="cropFor">Ne için kırpıyorsun?</h2><button id="reset-crop" class="link" type="button" data-i18n="reset">Sıfırla</button></div>
-          <p class="scope for-one" hidden><i data-icon="image"></i><span data-i18n="onlyThis">Yalnızca seçili fotoğrafa uygulanır.</span></p>
+          <div class="scope for-one" hidden><i data-icon="image"></i><span id="crop-scope" role="status">Yalnızca seçili fotoğrafa uygulanır.</span><button id="crop-all" class="link" type="button" data-i18n="applyAll" hidden>Hepsine uygula</button></div>
           <div class="size" role="status"><strong id="edit-size"></strong><span id="edit-advice"></span></div>
           <div>
-            <div class="kinds">
+            <div class="kinds four">
               <button type="button" data-kind="free" aria-pressed="true" data-i18n="kindFree">Serbest</button>
               <button type="button" data-kind="social" aria-pressed="false" data-i18n="kindSocial">Sosyal medya</button>
+              <button type="button" data-kind="document" aria-pressed="false" data-i18n="kindDocument">Belge</button>
               <button type="button" data-kind="print" aria-pressed="false" data-i18n="goalPrint">Baskı</button>
             </div>
             <div class="presets" data-presets="free" hidden>
@@ -135,29 +142,80 @@
               <button type="button" data-preset="story" aria-pressed="false"><span class="shape" aria-hidden="true"><em></em></span><span><strong data-i18n="presetStory">Hikâye ve durum</strong><small data-i18n="presetStoryHint">Instagram, WhatsApp, 9:16</small></span></button>
               <button type="button" data-preset="youtube" aria-pressed="false"><span class="shape" aria-hidden="true"><em></em></span><span><strong data-i18n="presetYoutube">YouTube kapağı</strong><small data-i18n="presetYoutubeHint">Yatay, 16:9</small></span></button>
             </div>
+            <div class="presets" data-presets="document" hidden>
+              <button type="button" data-preset="id" aria-pressed="false"><span class="shape" aria-hidden="true"><em></em></span><span><strong data-i18n="presetId">Kimlik, pasaport, ehliyet</strong><small data-i18n="presetIdHint">50 × 60 mm</small></span></button>
+              <button type="button" data-preset="schengen" aria-pressed="false"><span class="shape" aria-hidden="true"><em></em></span><span><strong data-i18n="presetSchengen">Schengen vizesi</strong><small data-i18n="presetSchengenHint">35 × 45 mm</small></span></button>
+              <button type="button" data-preset="us" aria-pressed="false"><span class="shape" aria-hidden="true"><em></em></span><span><strong data-i18n="presetUs">ABD vizesi</strong><small data-i18n="presetUsHint">51 × 51 mm</small></span></button>
+            </div>
             <div class="presets" data-presets="print" hidden>
               <button type="button" data-preset="10x15" aria-pressed="false"><span class="shape" aria-hidden="true"><em></em></span><span><strong>10 × 15 cm</strong><small data-i18n="preset10x15Hint">Klasik fotoğraf baskısı</small></span></button>
               <button type="button" data-preset="13x18" aria-pressed="false"><span class="shape" aria-hidden="true"><em></em></span><span><strong>13 × 18 cm</strong><small data-i18n="preset13x18Hint">Çerçevelik baskı</small></span></button>
               <button type="button" data-preset="a4" aria-pressed="false"><span class="shape" aria-hidden="true"><em></em></span><span><strong>A4</strong><small data-i18n="presetA4Hint">21 × 29,7 cm</small></span></button>
+              <button id="own-size-go" type="button" aria-pressed="false" aria-controls="own-size-box"><span class="shape" aria-hidden="true"><em></em></span><span><strong data-i18n="ownSize">Kendi ölçün</strong><small data-i18n="ownSizeHint">Santimetre olarak yaz</small></span></button>
+            </div>
+            <p id="face-hint" class="quiet" hidden></p>
+            <div id="own-size-box" class="option" role="group" aria-labelledby="own-size-title" hidden>
+              <strong id="own-size-title" data-i18n="ownSizeTitle">Baskı kaç santimetre olsun?</strong>
+              <div class="cm-box">
+                <label for="own-width" data-i18n="ownWidth">Genişlik</label><label for="own-height" data-i18n="ownHeight">Yükseklik</label>
+                <input id="own-width" type="text" inputmode="decimal" enterkeyhint="done" autocomplete="off" maxlength="6" aria-describedby="own-size-error" /><b aria-hidden="true">×</b>
+                <input id="own-height" type="text" inputmode="decimal" enterkeyhint="done" autocomplete="off" maxlength="6" aria-describedby="own-size-error" /><b>cm</b>
+              </div>
+              <p id="own-size-error" class="error" role="status" hidden></p>
             </div>
             <button id="edit-paper" class="link" type="button" hidden></button>
           </div>
         </section>
         <section id="panel-fix" class="panel" role="tabpanel" aria-labelledby="tab-fix" hidden>
           <div class="panel-head"><h2 data-i18n="fixTitle">Fotoğrafı düzelt</h2><button id="reset-fix" class="link" type="button" data-i18n="reset">Sıfırla</button></div>
-          <p class="scope for-one" hidden><i data-icon="image"></i><span data-i18n="onlyThis">Yalnızca seçili fotoğrafa uygulanır.</span></p>
-          <div class="tilt">
-            <p><label for="angle" data-i18n="tilt">Eğiklik</label><output id="degrees" for="angle"></output></p>
-            <button type="button" data-step="-0.5" data-i18n-label="tiltLeft"><i data-icon="minus"></i></button>
-            <div id="rail"><input id="angle" type="range" min="-15" max="15" step="0.1" value="0" autocomplete="off" /></div>
-            <button type="button" data-step="0.5" data-i18n-label="tiltRight"><i data-icon="plus"></i></button>
+          <div class="kinds two">
+            <button type="button" data-fix="shape" aria-pressed="true" data-i18n="fixShape">Eğiklik ve yön</button>
+            <button type="button" data-fix="light" aria-pressed="false" data-i18n="fixLight">Işık ve renk</button>
+          </div>
+          <div id="fix-shape" class="panel">
+            <div class="tilt">
+              <p><label for="angle" data-i18n="tilt">Eğiklik</label><output id="degrees" for="angle"></output></p>
+              <button type="button" data-step="-0.5" data-i18n-label="tiltLeft"><i data-icon="minus"></i></button>
+              <div id="rail" class="rail"><input id="angle" type="range" min="-15" max="15" step="0.1" value="0" autocomplete="off" /></div>
+              <button type="button" data-step="0.5" data-i18n-label="tiltRight"><i data-icon="plus"></i></button>
+            </div>
+            <div class="crop-bar">
+              <button id="edit-left" type="button" data-i18n-label="turnLeft"><i data-icon="rotate-ccw"></i><span data-i18n="left">Sola</span></button>
+              <button id="edit-right" type="button" data-i18n-label="turnRight"><i data-icon="rotate-cw"></i><span data-i18n="right">Sağa</span></button>
+              <button id="mirror" type="button"><i data-icon="flip-horizontal-2"></i><span data-i18n="mirror">Aynala</span></button>
+            </div>
+            <p id="tilt-note" class="quiet"></p>
+          </div>
+          <div id="fix-light" class="panel" hidden>
+            <div class="light">
+              <label for="brightness" data-i18n="brightness">Parlaklık</label>
+              <div class="rail" data-light="brightness"><input id="brightness" type="range" min="-100" max="100" step="1" value="0" autocomplete="off" /></div>
+              <output for="brightness"></output>
+              <label for="contrast" data-i18n="contrast">Kontrast</label>
+              <div class="rail" data-light="contrast"><input id="contrast" type="range" min="-100" max="100" step="1" value="0" autocomplete="off" /></div>
+              <output for="contrast"></output>
+              <label for="vibrance" data-i18n="vibrance">Canlılık</label>
+              <div class="rail" data-light="vibrance"><input id="vibrance" type="range" min="-100" max="100" step="1" value="0" autocomplete="off" /></div>
+              <output for="vibrance"></output>
+            </div>
+          </div>
+          <div class="scope for-one" hidden><i data-icon="image"></i><span id="fix-scope" role="status">Yalnızca seçili fotoğrafa uygulanır.</span><button id="light-all" class="link" type="button" data-i18n="applyAll" hidden>Hepsine uygula</button></div>
+          <p id="light-hint" class="quiet" data-i18n="lightHint">Fotoğrafa basılı tutarsan ilk hâlini görürsün.</p>
+        </section>
+        <section id="panel-hide" class="panel" role="tabpanel" aria-labelledby="tab-hide" hidden>
+          <div class="panel-head"><h2 data-i18n="hideTitle">Bir yeri gizle</h2><button id="reset-hide" class="link" type="button" data-i18n="reset">Sıfırla</button></div>
+          <p class="quiet"><span data-i18n="hideHint">Gizleyeceğin yeri sürükleyerek işaretle.</span> <span id="hide-zoom" data-i18n="hideZoom">İki parmakla yakınlaştırabilirsin.</span></p>
+          <div class="kinds">
+            <button type="button" data-cover-kind="black" aria-pressed="true" data-i18n="coverBlack">Siyah</button>
+            <button type="button" data-cover-kind="white" aria-pressed="false" data-i18n="coverWhite">Beyaz</button>
+            <button type="button" data-cover-kind="blur" aria-pressed="false" data-i18n="coverBlur">Bulanık</button>
           </div>
           <div class="crop-bar">
-            <button id="edit-left" type="button" data-i18n-label="turnLeft"><i data-icon="rotate-ccw"></i><span data-i18n="left">Sola</span></button>
-            <button id="edit-right" type="button" data-i18n-label="turnRight"><i data-icon="rotate-cw"></i><span data-i18n="right">Sağa</span></button>
-            <button id="mirror" type="button"><i data-icon="flip-horizontal-2"></i><span data-i18n="mirror">Aynala</span></button>
+            <button id="cover-add" type="button"><i data-icon="plus"></i><span data-i18n="coverAdd">Alan ekle</span></button>
+            <button id="cover-remove" type="button"><i data-icon="x"></i><span data-i18n="coverRemove">Kaldır</span></button>
           </div>
-          <p id="tilt-note" class="quiet"></p>
+          <p id="cover-note" class="quiet" role="status"></p>
+          <p class="scope below for-one" hidden><i data-icon="image"></i><span data-i18n="onlyThis">Yalnızca seçili fotoğrafa uygulanır.</span></p>
         </section>
         <section id="panel-convert" class="panel" role="tabpanel" aria-labelledby="tab-convert" hidden>
           <div class="panel-head"><h2 id="purpose-title" data-i18n="goalTitle">Nerede kullanacaksın?</h2><button id="reset-convert" class="link" type="button" data-i18n="reset">Sıfırla</button></div>

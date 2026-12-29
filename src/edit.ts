@@ -1,4 +1,6 @@
+import type { Cover } from './cover';
 import { pixelArea, turnedSize, type Area, type Size } from './crop';
+import { isLit, NO_LIGHT, type Light } from './light';
 
 /** Everything that changes how one photo looks. The file itself stays as it was; this is applied when a new one is made. */
 export interface Edit {
@@ -10,9 +12,12 @@ export interface Edit {
   angle: number;
   /** The part to keep, within the turned photo; null keeps all of it. */
   crop: Area | null;
+  light: Light;
+  /** Parts that are covered before anything else happens. */
+  covers: readonly Cover[];
 }
 
-export const NO_EDIT: Edit = { flip: false, turns: 0, angle: 0, crop: null };
+export const NO_EDIT: Edit = { flip: false, turns: 0, angle: 0, crop: null, light: NO_LIGHT, covers: [] };
 
 export const MAX_ANGLE = 15;
 
@@ -52,12 +57,15 @@ export function cutsPart(size: Size, edit: Edit): boolean {
   return w < width || h < height;
 }
 
-/** Whether the picture itself would be any different. */
-export function isEdited(size: Size, edit: Edit): boolean {
+/** Whether parts of the picture end up in another place or go. */
+export function isReshaped(size: Size, edit: Edit): boolean {
   if (edit.flip || edit.turns !== 0 || edit.angle !== 0) return true;
   const { w, h } = keptArea(size, edit);
   return w !== size[0] || h !== size[1];
 }
+
+/** Whether the picture itself would be any different. */
+export const isEdited = (size: Size, edit: Edit) => isLit(edit.light) || edit.covers.length > 0 || isReshaped(size, edit);
 
 export type Matrix = [a: number, b: number, c: number, d: number, e: number, f: number];
 

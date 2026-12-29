@@ -8,6 +8,7 @@ import clipboardList from 'lucide-static/icons/clipboard-list.svg?raw';
 import contrast from 'lucide-static/icons/contrast.svg?raw';
 import download from 'lucide-static/icons/download.svg?raw';
 import crop from 'lucide-static/icons/crop.svg?raw';
+import eyeOff from 'lucide-static/icons/eye-off.svg?raw';
 import fileCog from 'lucide-static/icons/file-cog.svg?raw';
 import flipHorizontal2 from 'lucide-static/icons/flip-horizontal-2.svg?raw';
 import frame from 'lucide-static/icons/frame.svg?raw';
@@ -42,7 +43,7 @@ import x from 'lucide-static/icons/x.svg?raw';
 
 const icons: Record<string, string> = {
   'arrow-right': arrowRight, calendar, camera, check, 'chevron-left': chevronLeft, 'chevrons-left-right': chevronsLeftRight,
-  'clipboard-list': clipboardList, contrast, crop, download, 'file-cog': fileCog, 'flip-horizontal-2': flipHorizontal2, frame, globe, grid, heart, image, 'image-down': imageDown, 'image-plus': imagePlus, images, info, mail,
+  'clipboard-list': clipboardList, contrast, crop, download, 'eye-off': eyeOff, 'file-cog': fileCog, 'flip-horizontal-2': flipHorizontal2, frame, globe, grid, heart, image, 'image-down': imageDown, 'image-plus': imagePlus, images, info, mail,
   'map-pin': mapPin, 'map-pin-off': mapPinOff, 'message-circle': messageCircle, minus, moon, palette, plus, printer, 'rotate-ccw': rotateCcw, 'rotate-cw': rotateCw, scaling, 'share-2': share2,
   'shield-check': shieldCheck, 'sliders-horizontal': slidersHorizontal, sun, 'triangle-alert': triangleAlert, 'undo-2': undo2, 'wifi-off': wifiOff, x,
 };

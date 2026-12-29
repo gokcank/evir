@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { InputType } from '../src/convert/types';
 import { croppedExif, parseExif } from '../src/metadata/exif';
 import { addDetails, detailsToCarry, readMetadata, REMOVE_ALL, REMOVE_NOTHING } from '../src/metadata/metadata';
+import type { Cover } from '../src/cover';
 import type { Preset } from '../src/crop';
 import { NO_EDIT } from '../src/edit';
 import { startLook } from '../src/look';
@@ -79,6 +80,22 @@ describe('details of a cropped photo', () => {
   });
 });
 
+describe('a photo for a document', () => {
+  const said = (preset: Preset, edit: Partial<typeof NO_EDIT>) => {
+    const source: Source = { type: 'jpeg', animated: false, size: [3000, 4000], metadata: null };
+    const result = { format: 'jpg', size: [3000, 3600], recompressed: true, metadata: null, remove: REMOVE_NOTHING } as unknown as Result;
+    return listWork(source, result, { ...startLook([3000, 4000]), preset }, { ...NO_ORDER, edit: { ...NO_EDIT, ...edit } }, 'en').map(({ key }) => key);
+  };
+
+  it('comes with a warning once more than its shape was changed', () => {
+    const light = { ...NO_EDIT.light, brightness: 20 };
+    expect(said('id', { light })).toContain('repDocumentEdited');
+    expect(said('id', { flip: true })).toContain('repDocumentEdited');
+    expect(said('id', { angle: 2, turns: 1 })).not.toContain('repDocumentEdited');
+    expect(said('10x15', { light })).not.toContain('repDocumentEdited');
+  });
+});
+
 describe('what is said about a cropped photo', () => {
   const metadata = readMetadata(files.jpeg!, 'jpeg');
   const none = { orientation: 1, settings: false, other: false };
@@ -106,6 +123,15 @@ describe('what is said about a cropped photo', () => {
   it('names the place it is for and warns when it is too small', () => {
     expect(keys(2000, { size: [800, 1000] }, 'post')).toEqual(expect.arrayContaining(['presetPost', 'cropFeedSmall']));
     expect(keys(2000, {}, '10x15')).toContain('repPrintSharp');
+  });
+
+  it('counts covered parts that are left in the picture and warns about blurred ones', () => {
+    const cover = (x: number, kind: Cover['kind']): Cover => ({ x, y: 500, w: 200, h: 100, angle: 0, kind });
+    const covers = [cover(500, 'black'), cover(900, 'white'), cover(3500, 'black'), cover(700, 'blur')];
+    const edit = { ...NO_EDIT, covers, crop: { x: 0, y: 0, w: 2000, h: 3000 } };
+    const result: Result = { blob: new Blob(), format: 'jpg', size: [2000, 3000], recompressed: true, flattened: false, remove: REMOVE_NOTHING, metadata: none };
+    const rows = listWork(source, result, startLook(source.size), { ...NO_ORDER, edit }, 'tr').filter(({ icon }) => icon === 'eye-off');
+    expect(rows.map(({ key, values, warn }) => [key, values!.n, !!warn])).toEqual([['repCovered', '2', false], ['repBlurred', '1', true]]);
   });
 
   it('tells removed, lost and partly kept details apart', () => {

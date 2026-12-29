@@ -1,15 +1,17 @@
 import { TYPE_LABELS, type FileFormat, type InputType } from './convert/types';
-import { isPaper, type Preset } from './crop';
+import { isPrint, type Preset } from './crop';
+import { isInPicture } from './cover';
 import { cutsPart, editedSize } from './edit';
-import { formatAngle, formatPercent } from './format';
+import { formatAngle, formatPercent, formatSigned } from './format';
 import { INSTAGRAM_WIDTH } from './goals';
-import type { Lang, MessageKey } from './i18n';
+import { translate, type Lang, type MessageKey } from './i18n';
+import { isLit, LIGHT_PARTS } from './light';
 import { lostToAngle, type Look } from './look';
 import { cameraName, formatDate, formatPlace } from './metadata/describe';
 import type { Metadata, Remove } from './metadata/exif';
 import { removesAny } from './metadata/metadata';
 import type { Order } from './prepare';
-import { PAPER_LABELS, paperCrop, printDpi, printSharpness, type Paper } from './print';
+import { isDocument, paperCrop, printDpi, printLabel, printSharpness, type Paper, type Print } from './print';
 
 export type Space = 'white' | 'black';
 
@@ -29,7 +31,9 @@ export interface Result {
   framed?: { x: number; y: number; width: number; height: number; space: Space };
   /** What it will be printed on. */
   paper?: Paper | null;
-  /** Some of the camera's own block was left out, because it may show what was cut off. */
+  /** Its size on paper is written in the file, for the programs that print it. */
+  sized?: boolean;
+  /** Some of the camera's own block was left out, because it may show what was cut off or covered. */
   trimmed?: boolean;
   /** Read back from the new file, so the report never relies on what was meant to happen. */
   metadata: Metadata | null;
@@ -90,11 +94,11 @@ function metadataChanges({ metadata: before }: Source, { metadata: after, remove
 
 const PRINTS = { sharp: 'repPrintSharp', soft: 'repPrintSoft', blurry: 'repPrintBlurry' } as const;
 
-function printChange(size: [number, number], paper: Paper): Change {
+function printChange(size: [number, number], paper: Print, lang: Lang): Change {
   const sharpness = printSharpness(size, paper);
   return {
     icon: 'printer', key: PRINTS[sharpness], detail: 'repPrintDetail', warn: sharpness !== 'sharp',
-    values: { paper: PAPER_LABELS[paper], dpi: String(printDpi(size, paper)) },
+    values: { paper: printLabel(paper, lang), dpi: String(printDpi(size, paper)) },
   };
 }
 
@@ -102,6 +106,7 @@ function printChange(size: [number, number], paper: Paper): Change {
 const PLACES: Partial<Record<Preset, [name: MessageKey, shape: MessageKey]>> = {
   profile: ['presetProfile', 'presetProfileHint'], post: ['presetPost', 'presetPostHint'], tallPost: ['presetTallPost', 'presetTallPostHint'],
   story: ['presetStory', 'presetStoryHint'], youtube: ['presetYoutube', 'presetYoutubeHint'],
+  id: ['presetId', 'presetIdHint'], schengen: ['presetSchengen', 'presetSchengenHint'], us: ['presetUs', 'presetUsHint'],
 };
 
 export const tooSmallForFeed = (preset: Preset, [width]: [number, number]) =>
@@ -116,10 +121,15 @@ export function listWork(source: Source, result: Result, look: Look | null, { ed
   const { framed, paper } = result;
   const part = (share: number) => formatPercent(-Math.max(share, 0.01), lang); // Even a narrow edge is not nothing.
   if (paper) {
-    changes.push(printChange(result.size, paper));
+    changes.push(printChange(result.size, paper, lang));
     const cut = paperCrop(result.size, paper);
     if (cut) changes.push({ icon: 'crop', key: cut === 'ends' ? 'notePaperEnds' : 'notePaperSides', detail: 'repPaperDetail', warn: true });
   }
+
+  const covers = edit.covers.filter((cover) => isInPicture(source.size, edit, cover));
+  const blurred = covers.filter(({ kind }) => kind === 'blur').length;
+  if (covers.length > blurred) changes.push({ icon: 'eye-off', key: 'repCovered', detail: 'repCoveredDetail', values: { n: String(covers.length - blurred) } });
+  if (blurred) changes.push({ icon: 'eye-off', key: 'repBlurred', detail: 'repBlurredDetail', values: { n: String(blurred) }, warn: true });
 
   const edited = editedSize(source.size, edit);
   const cropped = cutsPart(source.size, edit);
@@ -141,11 +151,20 @@ export function listWork(source: Source, result: Result, look: Look | null, { ed
       key: edit.turns === 1 ? 'repTurnedRight' : edit.turns === 3 ? 'repTurnedLeft' : 'repTurnedOver',
     });
   }
+  if (isLit(edit.light)) {
+    const text = LIGHT_PARTS.filter((name) => edit.light[name]).map((name) => `${translate(lang, name)}\u00a0${formatSigned(edit.light[name], lang)}`).join(', ');
+    changes.push({ icon: 'sun', key: 'repLight', detail: { text } });
+  }
   const preset = look?.preset ?? 'free';
   const place = PLACES[preset];
   if (place) changes.push({ icon: 'check', key: place[0], detail: place[1] });
   if (tooSmallForFeed(preset, result.size)) changes.push({ icon: 'triangle-alert', key: 'cropFeedSmall', warn: true });
-  if (isPaper(preset) && !paper) changes.push(printChange(result.size, preset));
+  // Turning and cutting are fine; what the face looks like is not to be touched.
+  if (isDocument(preset) && (isLit(edit.light) || edit.flip || covers.length)) {
+    changes.push({ icon: 'triangle-alert', key: 'repDocumentEdited', detail: 'repDocumentEditedDetail', warn: true });
+  }
+  if (isPrint(preset) && !paper) changes.push(printChange(result.size, preset, lang));
+  if (isPrint(preset) && result.sized) changes.push({ icon: 'printer', key: 'repSized', detail: 'repSizedDetail', values: { paper: printLabel(preset, lang) } });
 
   const [from, to] = [TYPE_LABELS[source.type], TYPE_LABELS[result.format]];
   if (from !== to) changes.push({ icon: 'image', key: 'repFormat', values: { from, to } });

@@ -3,7 +3,7 @@ export const PAGES = { home: '', photo: 'foto/', edit: 'foto/duzenle/', done: 'f
 export type Page = keyof typeof PAGES;
 
 /** What can be done with a photo, in the order of the tabs. */
-export const JOBS = ['crop', 'fix', 'convert', 'meta'] as const;
+export const JOBS = ['crop', 'fix', 'hide', 'convert', 'meta'] as const;
 export type Job = (typeof JOBS)[number];
 
 /** These were tools of their own once. People may have kept the addresses, so each one leads to its job. */

@@ -27,11 +27,15 @@ async function chooseOriginals(): Promise<File[]> {
   });
 }
 
-/** Opens the system's own picker; what is chosen arrives the same way as from every other button. */
-export const choosePhotos = () => document.getElementById('file-input')!.click();
+/** Without that function (Brave), the browser asks for the camera before it opens the list. */
+export const asksForCamera = () => !('showOpenFilePicker' in window);
+
+/** Opens the system's own picker, or the file list; what is chosen arrives the same way as from every other button. */
+export const choosePhotos = (): void => openPicker();
+let openPicker = (): void => {};
 
 /** Every way to bring photos in: the pickers, and dropping them anywhere on the page. `original` ones came through Android's file list. */
-export function initPick(add: (files: File[], original: boolean) => void): void {
+export function initPick(add: (files: File[], original: boolean) => void, fromFiles: () => boolean): void {
   const input = document.getElementById('file-input') as HTMLInputElement;
   const dropHint = document.getElementById('drop-hint')!;
 
@@ -40,9 +44,9 @@ export function initPick(add: (files: File[], original: boolean) => void): void 
     input.value = ''; // Lets the same file be chosen again after it was removed.
   });
 
-  for (const button of document.querySelectorAll('[data-pick-original]')) {
-    button.addEventListener('click', () => void chooseOriginals().then((files) => { if (files.length) add(files, true); }));
-  }
+  const openList = () => void chooseOriginals().then((files) => { if (files.length) add(files, true); });
+  openPicker = () => (fromFiles() ? openList() : input.click());
+  for (const button of document.querySelectorAll('[data-pick-original]')) button.addEventListener('click', openList);
 
   const hasFiles = (event: DragEvent) => event.dataTransfer?.types.includes('Files') ?? false;
   window.addEventListener('dragover', (event) => {

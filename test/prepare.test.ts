@@ -4,7 +4,7 @@ import { NO_EDIT } from '../src/edit';
 import {
   addDetails, CATEGORIES, cleanFile, contents, detailsToCarry, isGone, readMetadata, REMOVE_ALL, REMOVE_NOTHING, type Remove,
 } from '../src/metadata/metadata';
-import { NO_ORDER, prepare, prepareEach, savedAs, staysAsIs, type Order, type Outcome } from '../src/prepare';
+import { keepsPicture, NO_ORDER, prepare, prepareEach, savedAs, staysAsIs, type Order, type Outcome } from '../src/prepare';
 import type { Result, Source } from '../src/report';
 import photoAvif from './fixtures/photo.avif?inline';
 import photoHeic from './fixtures/photo.heic?inline';
@@ -26,6 +26,15 @@ const only = (...parts: (keyof Remove)[]): Remove => ({ ...REMOVE_NOTHING, ...Ob
 /** Every choice the user can make, from nothing to everything. */
 const CHOICES = Array.from({ length: 16 }, (_, bits) => only(...CATEGORIES.filter((_part, i) => bits & (1 << i))));
 const signal = new AbortController().signal;
+
+describe('a photo with other light', () => {
+  const lit = order({ edit: { ...NO_EDIT, light: { brightness: 10, contrast: 0, vibrance: 0 } } });
+
+  it('needs a new picture, in the type it can be written in', () => {
+    expect([staysAsIs(source('jpeg'), lit), keepsPicture(source('jpeg'), lit)]).toEqual([false, false]);
+    expect((['jpeg', 'heic', 'png', 'svg'] as const).map((type) => savedAs(source(type), lit))).toEqual(['jpg', 'jpg', 'png', 'png']);
+  });
+});
 
 describe('details of a newly made file', () => {
   it.each(Object.keys(files) as InputType[])('leave out exactly what was chosen, from %s', (type) => {
@@ -97,6 +106,24 @@ describe('removing details only', () => {
     for (const type of ['heic', 'avif'] as const) {
       await expect(prepare(new Blob([files[type]!]), source(type), order({ remove: only('location') }), signal)).rejects.toThrow();
     }
+  });
+});
+
+describe('a photo that already has the shape of its print', () => {
+  const print = [15, 10] as const;
+
+  it('only gets its size written in, where the type can hold it', async () => {
+    for (const type of ['jpeg', 'png'] as const) {
+      expect(staysAsIs(source(type), order({ print }))).toBe(false);
+      const result = await prepare(new Blob([files[type]!]), source(type), order({ print }), signal);
+      expect(result).toMatchObject({ sized: true, recompressed: false, metadata: source(type).metadata });
+    }
+    expect(staysAsIs(source('webp'), order({ print }))).toBe(true);
+  });
+
+  it('says nothing about a size that does not fit', async () => {
+    const result = await prepare(new Blob([files.jpeg!]), source('jpeg'), order({ print: [10, 10] }), signal);
+    expect(result.sized).toBeUndefined();
   });
 });
 

@@ -61,6 +61,20 @@ describe('undo', () => {
     expect([session.state().current, angles()]).toEqual([1, [null, null]]);
   });
 
+  it('takes a change to all photos back at once, without leaving the one on the screen', () => {
+    const { session, set, angles } = begin(1, 2, 3);
+    set(5); session.changeAll(new Map([[2, tilt(5)], [3, tilt(5)]]));
+    expect(angles()).toEqual([5, 5, 5]);
+    session.select(3); set(7);
+    session.undo();
+    session.undo();
+    expect([session.state().current, angles()]).toEqual([3, [5, null, null]]);
+    session.undo();
+    expect([session.state().current, angles(), session.canUndo()]).toEqual([1, [null, null, null], false]);
+    session.changeAll(new Map());
+    expect(session.canUndo()).toBe(false);
+  });
+
   it('brings a removed photo back to its place', () => {
     const { session, set, angles } = begin(1, 2, 3);
     session.select(2); set(4); session.remove(2);

@@ -1,9 +1,14 @@
+import { paintCovers } from './cover';
 import { moveArea, resizeArea, shapeOf, turnedSize, type Area, type Pull, type Size } from './crop';
 import { editMatrix, keptArea, type Edit } from './edit';
+import { applyLight, isLit } from './light';
 import { toEdit, type Look } from './look';
+import { DOCUMENTS, isDocument } from './print';
 
 /** Below this the handles, a finger wide, would cover the whole area. */
 const SMALL_AREA = 96;
+/** Shorter touches are taps, or the start of scrolling. */
+const HOLD = 180;
 const HANDLES = [[-1, -1], [1, -1], [1, 1], [-1, 1], [0, -1], [1, 0], [0, 1], [-1, 0]] as const;
 const KEYS: Record<string, readonly [number, number]> = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] };
 
@@ -12,9 +17,15 @@ export function drawLook(
   canvas: HTMLCanvasElement, picture: HTMLCanvasElement, size: Size, look: Look, { whole, longest }: { whole: boolean; longest: number },
 ): void {
   drawEdit(canvas, picture, size, { ...toEdit(look), ...(whole && { crop: null }) }, longest);
+  const context = canvas.getContext('2d')!;
+  paintCovers(context, picture, size, look.covers);
+  if (!isLit(look.light)) return;
+  const pixels = context.getImageData(0, 0, canvas.width, canvas.height);
+  applyLight(pixels.data, look.light);
+  context.putImageData(pixels, 0, 0);
 }
 
-/** `picture` may be a smaller copy of the photo, whose own size is `size`. */
+/** Cuts and turns only. `picture` may be a smaller copy of the photo, whose own size is `size`. The canvas stays set up for its pixels. */
 export function drawEdit(canvas: HTMLCanvasElement, picture: HTMLCanvasElement, size: Size, edit: Edit, longest: number): void {
   const { w, h } = keptArea(size, edit);
   const scale = Math.min(1, longest / Math.max(w, h));
@@ -33,9 +44,13 @@ export interface Shown {
   look: Look;
   /** With the frame for choosing a part, or as the finished photo. */
   cropping: boolean;
+  /** Fingers on the photo draw parts to cover. */
+  hiding: boolean;
   /** Lines to straighten by. */
   grid: boolean;
 }
+
+interface Rest { id: number; x: number; y: number; timer: number; seen: boolean }
 
 interface Moves {
   onStart: () => void;
@@ -51,9 +66,17 @@ export function initStage(stage: HTMLElement, { onStart, onMove, onEnd }: Moves)
   const shade = stage.querySelector<HTMLElement>('.shade')!;
   const hole = shade.firstElementChild as HTMLElement;
   const box = stage.querySelector<HTMLElement>('.area')!;
+  const face = box.querySelector<HTMLElement>('.face')!;
   let shown: Shown | null = null;
   let drawn = '';
   let drawnFrom: HTMLCanvasElement | null = null;
+  /** The drawn photo before its light was changed, so that a slider does not have to wait for the drawing. */
+  let plain: ImageData | null = null;
+  let lit: ImageData | null = null;
+  let litAs = '';
+  const badge = stage.querySelector<HTMLElement>('.first-look')!;
+  /** A finger that rests on the photo, to see its first light. */
+  let rest: Rest | null = null;
   let drag: { id: number; x: number; y: number; from: Look; pull: readonly [Pull, Pull] } | null = null;
 
   for (const [x, y] of HANDLES) {
@@ -76,13 +99,19 @@ export function initStage(stage: HTMLElement, { onStart, onMove, onEnd }: Moves)
     const scale = parseFloat(frame.style.width) / width;
     box.classList.toggle('small', Math.min(area.w, area.h) * scale < SMALL_AREA);
     box.classList.toggle('profile', preset === 'profile');
+    face.hidden = !isDocument(preset);
+    if (!isDocument(preset)) return;
+    const { size: [, high], face: [least, most], chin } = DOCUMENTS[preset];
+    for (const [name, at] of [['chin', chin], ['least', chin - least], ['most', chin - most]] as const) face.style.setProperty(`--${name}`, `${(at / high) * 100}%`);
   }
 
   function layout(): void {
     frame.hidden = !shown;
     if (!shown) return;
-    const { picture, size, look, cropping, grid } = shown;
+    const { picture, size, look, cropping, hiding, grid } = shown;
     stage.classList.toggle('cropping', cropping);
+    stage.classList.toggle('hiding', hiding);
+    if (hiding) stage.style.setProperty('--tall', String(look.area.h / look.area.w));
     const style = getComputedStyle(stage);
     const wide = stage.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
     const high = stage.clientHeight - parseFloat(style.paddingTop) - parseFloat(style.paddingBottom);
@@ -94,15 +123,66 @@ export function initStage(stage: HTMLElement, { onStart, onMove, onEnd }: Moves)
     box.hidden = shade.hidden = !cropping;
     lines.hidden = !grid;
     const longest = Math.max(width, height) * scale * Math.min(2, devicePixelRatio);
-    const { flip, turns, angle, area } = look;
-    const next = JSON.stringify([size, flip, turns, angle, cropping || area, Math.round(longest)]);
+    const { flip, turns, angle, area, covers } = look;
+    const next = JSON.stringify([size, flip, turns, angle, cropping || area, covers, Math.round(longest)]);
     // Moving the frame leaves the picture under it alone.
     if (next !== drawn || picture !== drawnFrom) {
-      drawLook(canvas, picture, size, look, { whole: cropping, longest });
-      [drawn, drawnFrom] = [next, picture];
+      drawEdit(canvas, picture, size, { ...toEdit(look), ...(cropping && { crop: null }) }, longest);
+      paintCovers(canvas.getContext('2d')!, picture, size, covers);
+      [drawn, drawnFrom, plain, litAs] = [next, picture, null, ''];
     }
+    paintLight(look);
     if (cropping) place(shown);
   }
+
+  function paintLight({ light }: Look): void {
+    const bare = !!rest?.seen || !isLit(light);
+    badge.hidden = !rest?.seen;
+    const next = bare ? '' : JSON.stringify(light);
+    if (next === litAs) return;
+    litAs = next;
+    const context = canvas.getContext('2d')!;
+    plain ??= context.getImageData(0, 0, canvas.width, canvas.height);
+    if (bare) return context.putImageData(plain, 0, 0);
+    if (lit?.width !== plain.width || lit.height !== plain.height) lit = new ImageData(plain.width, plain.height);
+    lit.data.set(plain.data);
+    applyLight(lit.data, light);
+    context.putImageData(lit, 0, 0);
+  }
+
+  function letGo(): void {
+    if (!rest) return;
+    clearTimeout(rest.timer);
+    const { seen } = rest;
+    rest = null;
+    if (seen) layout();
+  }
+  frame.addEventListener('pointerdown', (event) => {
+    if (rest || event.button !== 0 || !shown || shown.cropping || shown.hiding || !isLit(shown.look.light)) return;
+    const mine: Rest = rest = {
+      id: event.pointerId, x: event.clientX, y: event.clientY, seen: false,
+      timer: window.setTimeout(() => {
+        mine.seen = true;
+        layout();
+      }, HOLD),
+    };
+  });
+  window.addEventListener('pointermove', (event) => {
+    if (event.pointerId === rest?.id && !rest.seen && Math.hypot(event.clientX - rest.x, event.clientY - rest.y) > 8) letGo();
+  });
+  for (const name of ['pointerup', 'pointercancel'] as const) {
+    window.addEventListener(name, (event) => {
+      if (event.pointerId === rest?.id) letGo();
+    });
+  }
+  window.addEventListener('blur', letGo);
+  // Once the first light is seen, a finger that trembles neither scrolls the page nor opens the phone's own menu.
+  frame.addEventListener('touchmove', (event) => {
+    if (rest?.seen && event.cancelable) event.preventDefault();
+  }, { passive: false });
+  frame.addEventListener('contextmenu', (event) => {
+    if (rest) event.preventDefault();
+  });
 
   const shape = ({ size, look }: Shown) => shapeOf(look.preset, turnedSize(size, look.turns), look.upright);
 

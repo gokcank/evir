@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { goalLimits } from '../src/goals';
 import { sizeWithin } from '../src/convert/fit';
-import { paperCrop, printDpi, printSharpness } from '../src/print';
+import { DOCUMENTS, dpiAt, ownSize, paperCrop, parseCm, printDpi, printLabel, printSharpness, printSize } from '../src/print';
 import { REMOVE_NOTHING } from '../src/metadata/metadata';
 import { NO_ORDER } from '../src/prepare';
 import { listWork, type Result, type Source } from '../src/report';
@@ -17,6 +17,35 @@ describe('printDpi', () => {
   it('counts the side that has to stretch most to fill the paper', () => {
     expect(printDpi([4000, 1181], '10x15')).toBe(300);
     expect(printDpi([1000, 1000], '10x15')).toBe(169);
+  });
+});
+
+describe('sizes in centimetres', () => {
+  it('reads them the way people write them', () => {
+    expect(['4,5', '4.5', ' 6 ', '100', '1'].map(parseCm)).toEqual([4.5, 4.5, 6, 100, 1]);
+    expect(['', '0,5', '101', '4,555', '4,', '-3', '1e1', '5 cm'].map(parseCm)).toEqual(Array(8).fill(null));
+  });
+
+  it('keeps and names what was typed', () => {
+    expect(printSize(ownSize(4.5, 6))).toEqual([4.5, 6]);
+    expect(printLabel(ownSize(4.5, 6), 'tr')).toBe('4,5\u00a0×\u00a06\u00a0cm');
+    expect(printLabel('schengen', 'en')).toBe('3.5\u00a0×\u00a04.5\u00a0cm');
+    expect(printLabel('10x15', 'tr')).toBe('10\u00a0×\u00a015\u00a0cm');
+  });
+
+  it('leaves room in every document photo for the largest face that is allowed', () => {
+    for (const { size: [, high], face: [least, most], chin } of Object.values(DOCUMENTS)) {
+      expect(least).toBeLessThan(most);
+      expect(chin - most).toBeGreaterThan(0);
+      expect(chin).toBeLessThan(high);
+    }
+  });
+
+  it('tells how many dots make a picture that large', () => {
+    expect(dpiAt([591, 709], [5, 6])).toBe(300);
+    expect(dpiAt([1200, 1200], [5.1, 5.1])).toBe(598);
+    expect(dpiAt([50, 61], [5, 6])).toBe(26);
+    expect(dpiAt([1000, 1000], [5, 6])).toBeNull();
   });
 });
 

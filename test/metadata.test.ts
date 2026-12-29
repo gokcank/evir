@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import type { InputType } from '../src/convert/types';
 import { cameraName, formatDate, formatPlace } from '../src/metadata/describe';
-import { adaptExif, buildExif, parseExif } from '../src/metadata/exif';
-import { isPrintJpeg } from '../src/metadata/jpeg';
+import { adaptExif, buildExif, parseExif, sizeExif } from '../src/metadata/exif';
+import { isPrintJpeg, sizeJpeg } from '../src/metadata/jpeg';
+import { sizePng } from '../src/metadata/png';
 import { addDetails, CATEGORIES, carriedSize, cleanFile, contents, detailsToCarry, readMetadata, REMOVE_ALL, REMOVE_NOTHING, removeParts, type Remove } from '../src/metadata/metadata';
 import { NO_ORDER } from '../src/prepare';
 import { listWork, type Result, type Source } from '../src/report';
@@ -203,6 +204,64 @@ describe('JPG parts', () => {
     const frame = print.findIndex((byte, i) => byte === 0xff && print[i + 1] === 0xc0 && print[i + 4] === 8);
     print[frame + 9] = 4;
     expect(isPrintJpeg(print)).toBe(true);
+  });
+});
+
+describe('the size on paper', () => {
+  /** A block with nothing but 72 dots per centimetre. */
+  const block = (little: boolean) => {
+    const bytes = new Uint8Array(8 + 2 + 3 * 12 + 4 + 16);
+    const view = new DataView(bytes.buffer);
+    view.setUint16(0, little ? 0x4949 : 0x4d4d);
+    view.setUint16(2, 42, little);
+    view.setUint32(4, 8, little);
+    view.setUint16(8, 3, little);
+    [[0x011a, 5, 50], [0x011b, 5, 58], [0x0128, 3, 0]].forEach(([tag, type, at], i) => {
+      view.setUint16(10 + i * 12, tag!, little);
+      view.setUint16(12 + i * 12, type!, little);
+      view.setUint32(14 + i * 12, 1, little);
+      if (type === 5) view.setUint32(18 + i * 12, at!, little);
+      else view.setUint16(18 + i * 12, 3, little);
+    });
+    for (const at of [50, 58]) {
+      view.setUint32(at, 720, little);
+      view.setUint32(at + 4, 10, little);
+    }
+    return bytes;
+  };
+
+  it.each([true, false])('is corrected in the block of the camera', (little) => {
+    const bytes = block(little);
+    expect(sizeExif(bytes, 300)).toBe(true);
+    const view = new DataView(bytes.buffer);
+    expect([50, 54, 58, 62].map((at) => view.getUint32(at, little))).toEqual([300, 1, 300, 1]);
+    expect(view.getUint16(42, little)).toBe(2);
+    expect(sizeExif(buildExif({ make: 'x', orientation: 1 })!, 300)).toBe(false);
+  });
+
+  it('stands in both places of a JPG, and the rest stays', () => {
+    const before = addDetails(files.jpeg!, 'jpg', { exif: block(true), xmp: null });
+    const after = sizeJpeg(before, 300);
+    expect(after.length).toBe(before.length);
+    expect(contains(after, 'JFIF\0\x01\x01\x01\x01\x2c\x01\x2c')).toBe(true);
+    const at = new TextDecoder('latin1').decode(after).indexOf('Exif\0\0') + 6;
+    expect(new DataView(after.buffer).getUint32(at + 50, true)).toBe(300);
+  });
+
+  it('gets a part of its own in a JPG without one', () => {
+    const bare = files.jpeg!.slice(20); // Without the start and the JFIF part.
+    const jpeg = Uint8Array.from([0xff, 0xd8, ...bare.subarray(bare.findIndex((byte, i) => byte === 0xff && bare[i + 1] === 0xdb))]);
+    const sized = sizeJpeg(jpeg, 600);
+    expect([...sized.subarray(0, 20)]).toEqual([0xff, 0xd8, 0xff, 0xe0, 0, 16, 0x4a, 0x46, 0x49, 0x46, 0, 1, 1, 1, 2, 88, 2, 88, 0, 0]);
+    expect(sized.subarray(20)).toEqual(jpeg.subarray(2));
+  });
+
+  it('is counted per metre in a PNG', () => {
+    const sized = sizePng(files.png!, 300);
+    const at = new TextDecoder('latin1').decode(sized).indexOf('pHYs');
+    expect([...sized.subarray(at + 4, at + 13)]).toEqual([0, 0, 0x2e, 0x23, 0, 0, 0x2e, 0x23, 1]);
+    expect(new TextDecoder('latin1').decode(sized).split('pHYs').length).toBe(2);
+    expect(readMetadata(sized, 'png')).toEqual(readMetadata(files.png!, 'png'));
   });
 });
 

@@ -96,6 +96,29 @@ describe('presets', () => {
   });
 });
 
+describe('sizes for documents and typed ones', () => {
+  const size: Size = [4000, 3000];
+  const start = startFraming(size);
+
+  it('stand the way they are named, whichever way the photo lies', () => {
+    for (const [preset, shape] of [['id', 5 / 6], ['schengen', 35 / 45], ['us', 1], ['cm:4.5x6', 0.75], ['cm:6x4.5', 4 / 3]] as const) {
+      for (const turns of [0, 1]) {
+        const { area } = withPreset(size, { ...start, turns }, preset);
+        expect(area.w / area.h).toBeCloseTo(shape, 6);
+      }
+    }
+  });
+
+  it('are fitted again after a turn', () => {
+    const { area } = withTurn(size, withPreset(size, start, 'id'), true);
+    expect(area.w / area.h).toBeCloseTo(5 / 6, 6);
+  });
+
+  it('are in a group', () => {
+    expect(['id', 'us', 'cm:2x3', 'a4'].map((preset) => kindOf(preset as Preset))).toEqual(['document', 'document', 'print', 'print']);
+  });
+});
+
 describe('withTurn', () => {
   const placed = (preset: Preset): Framing =>
     ({ ...withPreset(WIDE, startFraming(WIDE), preset), ...(preset === 'free' && { area: { x: 100, y: 200, w: 1000, h: 500 } }) });

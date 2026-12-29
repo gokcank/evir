@@ -18,8 +18,8 @@
 </p>
 
 **Evir** takes care of everyday jobs for your photos, on your own device and without uploading them anywhere. Choose
-your photos once, then crop, straighten, convert or remove the details hidden inside them, all in one place. It runs in
-the browser on phones and computers, in Turkish and English.
+your photos once, then crop, adjust, cover a part, convert or remove the details hidden inside them, all in one place.
+It runs in the browser on phones and computers, in Turkish and English.
 
 ### [Open Evir →](https://gokcank.github.io/evir/)
 
@@ -28,14 +28,16 @@ the browser on phones and computers, in Turkish and English.
 ## Screenshots
 
 <p align="center">
-  <img src="docs/screenshots/en-2-crop.webp" width="240" alt="Crop" />
-  <img src="docs/screenshots/en-3-adjust.webp" width="240" alt="Adjust" />
-  <img src="docs/screenshots/en-4-convert.webp" width="240" alt="Convert" />
+  <img src="docs/screenshots/en-2-crop.webp" width="200" alt="Crop" />
+  <img src="docs/screenshots/en-3-adjust.webp" width="200" alt="Adjust" />
+  <img src="docs/screenshots/en-4-light.webp" width="200" alt="Light and colour" />
+  <img src="docs/screenshots/en-5-hide.webp" width="200" alt="Hide" />
 </p>
 <p align="center">
-  <img src="docs/screenshots/en-5-metadata.webp" width="240" alt="Meta" />
-  <img src="docs/screenshots/en-6-result.webp" width="240" alt="Result" />
-  <img src="docs/screenshots/en-1-home.webp" width="240" alt="Home page" />
+  <img src="docs/screenshots/en-6-document.webp" width="200" alt="Document photo" />
+  <img src="docs/screenshots/en-7-convert.webp" width="200" alt="Convert" />
+  <img src="docs/screenshots/en-8-metadata.webp" width="200" alt="Meta" />
+  <img src="docs/screenshots/en-9-result.webp" width="200" alt="Result" />
 </p>
 
 ---
@@ -44,11 +46,21 @@ the browser on phones and computers, in Turkish and English.
 
 **Crop**
 - Crop freely, or pick a ready-made shape: profile photo, Instagram post, story, YouTube thumbnail, or a print at
-  10×15 cm, 13×18 cm or A4.
+  10×15 cm, 13×18 cm or A4. You can also type your own size in centimetres.
+- For document photos there are sizes for the Turkish ID, passport and driving licence (50×60 mm), the Schengen visa
+  (35×45 mm) and the US visa (51×51 mm), with guides for the head and chin. Evir only sets the size; it does not promise
+  that the photo will be accepted.
+- Apply the same size to all your photos, then move the crop on each one.
 - See the size in pixels as you drag, with a warning when the part is too small for Instagram or for the paper.
 
 **Adjust**
 - Straighten a tilted photo, turn it by quarters or mirror it.
+- Change the brightness, contrast and vibrance. Press and hold the photo to see it as it was.
+
+**Hide**
+- Cover a number plate, a face, an address or an ID number in black or white. What you cover is completely gone from the
+  new file.
+- You can also blur a part, but blurred text and numbers can be recovered. Evir says so on the screen too.
 
 **Convert**
 - Get photos ready for where they are going: WhatsApp, email, Instagram, a website, a printer or an online form with a
@@ -84,7 +96,8 @@ After the first visit it also works without a connection. HEIC and AVIF need one
 ## Privacy
 
 - Photos are processed in your browser and never leave your device. There is no server that could receive them.
-- No account, no ads, no analytics and no cookies. Only your language and colour choices are remembered, on your device.
+- No account, no ads, no analytics and no cookies. Only your language and colour choices, and
+  whether photos are chosen from the gallery or from files, are remembered, on your device.
 - The site is hosted on GitHub Pages, so GitHub sees visits to the page as any web host does, but not your photos.
 
 ---

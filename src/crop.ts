@@ -1,4 +1,4 @@
-import { PAPERS, type Paper } from './print';
+import { isDocument, isOwnSize, PAPERS, printSize, type OwnSize, type Paper, type Print } from './print';
 
 export type Size = readonly [width: number, height: number];
 
@@ -14,10 +14,11 @@ const SHAPES = { profile: 1, post: 4 / 5, tallPost: 3 / 4, story: 9 / 16, youtub
 export const PRESETS = {
   free: ['free', 'own'],
   social: ['profile', 'post', 'tallPost', 'story', 'youtube'],
+  document: ['id', 'schengen', 'us'],
   print: ['10x15', '13x18', 'a4'],
 } as const;
 export type Kind = keyof typeof PRESETS;
-export type Preset = (typeof PRESETS)[Kind][number];
+export type Preset = (typeof PRESETS)[Kind][number] | OwnSize;
 
 /** What the user has set up for one photo. */
 export interface Framing {
@@ -37,8 +38,11 @@ const clamp = (value: number, least: number, most: number) => Math.max(least, Ma
 
 export const isPaper = (preset: Preset): preset is Paper => preset in PAPERS;
 
-export const kindOf = (preset: Preset) =>
-  (Object.keys(PRESETS) as Kind[]).find((kind) => (PRESETS[kind] as readonly Preset[]).includes(preset))!;
+/** Whether it has a size on paper. Only paper can be turned; the others stand the way they are named. */
+export const isPrint = (preset: Preset): preset is Print => isPaper(preset) || isDocument(preset) || isOwnSize(preset);
+
+export const kindOf = (preset: Preset): Kind =>
+  (isOwnSize(preset) ? 'print' : (Object.keys(PRESETS) as Kind[]).find((kind) => (PRESETS[kind] as readonly Preset[]).includes(preset))!);
 
 export const turnedSize = ([width, height]: Size, turns: number): Size => (turns % 2 ? [height, width] : [width, height]);
 
@@ -46,7 +50,8 @@ export const turnedSize = ([width, height]: Size, turns: number): Size => (turns
 export function shapeOf(preset: Preset, [width, height]: Size, upright: boolean): number | null {
   if (preset === 'free') return null;
   if (preset === 'own') return width / height;
-  if (!isPaper(preset)) return SHAPES[preset];
+  if (!isPrint(preset)) return SHAPES[preset];
+  if (!isPaper(preset)) return printSize(preset)[0] / printSize(preset)[1];
   const [short, long] = PAPERS[preset];
   return upright ? short / long : long / short;
 }

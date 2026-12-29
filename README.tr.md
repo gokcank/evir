@@ -18,8 +18,8 @@
 </p>
 
 **Evir**, fotoğraflarınla ilgili günlük işleri hiçbir yere yüklemeden, kendi cihazında halletmeni sağlar. Fotoğraflarını
-bir kez seçersin; kırpma, düzeltme, dönüştürme ve içindeki gizli bilgileri silme aynı ekrandadır. Telefonda ve
-bilgisayarda, tarayıcının içinde çalışır. Türkçe ve İngilizcedir.
+bir kez seçersin; kırpma, düzeltme, bir yerini gizleme, dönüştürme ve içindeki gizli bilgileri silme aynı ekrandadır.
+Telefonda ve bilgisayarda, tarayıcının içinde çalışır. Türkçe ve İngilizcedir.
 
 ### [Evir'i aç →](https://gokcank.github.io/evir/)
 
@@ -28,14 +28,16 @@ bilgisayarda, tarayıcının içinde çalışır. Türkçe ve İngilizcedir.
 ## Ekran görüntüleri
 
 <p align="center">
-  <img src="docs/screenshots/tr-2-crop.webp" width="240" alt="Kırp" />
-  <img src="docs/screenshots/tr-3-adjust.webp" width="240" alt="Düzelt" />
-  <img src="docs/screenshots/tr-4-convert.webp" width="240" alt="Dönüştür" />
+  <img src="docs/screenshots/tr-2-crop.webp" width="200" alt="Kırp" />
+  <img src="docs/screenshots/tr-3-adjust.webp" width="200" alt="Düzelt" />
+  <img src="docs/screenshots/tr-4-light.webp" width="200" alt="Işık ve renk" />
+  <img src="docs/screenshots/tr-5-hide.webp" width="200" alt="Gizle" />
 </p>
 <p align="center">
-  <img src="docs/screenshots/tr-5-metadata.webp" width="240" alt="Meta" />
-  <img src="docs/screenshots/tr-6-result.webp" width="240" alt="Sonuç" />
-  <img src="docs/screenshots/tr-1-home.webp" width="240" alt="Ana sayfa" />
+  <img src="docs/screenshots/tr-6-document.webp" width="200" alt="Belge fotoğrafı" />
+  <img src="docs/screenshots/tr-7-convert.webp" width="200" alt="Dönüştür" />
+  <img src="docs/screenshots/tr-8-metadata.webp" width="200" alt="Meta" />
+  <img src="docs/screenshots/tr-9-result.webp" width="200" alt="Sonuç" />
 </p>
 
 ---
@@ -44,11 +46,21 @@ bilgisayarda, tarayıcının içinde çalışır. Türkçe ve İngilizcedir.
 
 **Kırp**
 - İstediğin bölümü seçersin ya da hazır bir ölçü kullanırsın: profil fotoğrafı, Instagram gönderisi, hikâye, YouTube
-  kapağı veya 10×15 cm, 13×18 cm ve A4 baskı.
+  kapağı veya 10×15 cm, 13×18 cm ve A4 baskı. Kendi ölçünü santimetre olarak da yazabilirsin.
+- Belge fotoğrafı için kimlik, pasaport ve ehliyet (50×60 mm), Schengen vizesi (35×45 mm) ve ABD vizesi (51×51 mm)
+  ölçüleri hazırdır; baş ve çene için kılavuz çizgisi çıkar. Evir yalnızca ölçüyü ayarlar, fotoğrafın kabul edileceğine
+  söz vermez.
+- Aynı ölçüyü bütün fotoğraflara uygular, sonra her birinin yerini ayrıca düzeltirsin.
 - Sürüklerken ölçüyü piksel olarak görürsün. Seçtiğin bölüm Instagram veya kâğıt için küçük kalıyorsa Evir söyler.
 
 **Düzelt**
 - Eğik fotoğrafı düzeltir, çeyrek tur döndürür veya aynalarsın.
+- Parlaklığı, kontrastı ve renk canlılığını ayarlarsın. Fotoğrafa basılı tutunca ilk hâlini görürsün.
+
+**Gizle**
+- Plaka, yüz, adres veya kimlik numarası gibi yerleri siyah ya da beyazla kapatırsın. Kapattığın yer yeni dosyada
+  tamamen yok olur.
+- Bulanıklaştırma da vardır, ama bulanık yazı ve numaralar geri çözülebilir. Evir bunu ekranda da söyler.
 
 **Dönüştür**
 - Fotoğrafı gideceği yere göre hazırlarsın: WhatsApp, e-posta, Instagram, web sitesi, baskı veya KB sınırı olan bir
@@ -85,7 +97,8 @@ Açılabilen türler: JPG, PNG, WebP, AVIF, HEIC, GIF, BMP ve SVG.
 ## Gizlilik
 
 - Fotoğrafların tarayıcında işlenir ve cihazından çıkmaz. Onları alabilecek bir sunucu yoktur.
-- Hesap, reklam, ziyaretçi takibi ve çerez yoktur. Yalnızca dil ve renk seçimin, kendi cihazında hatırlanır.
+- Hesap, reklam, ziyaretçi takibi ve çerez yoktur. Yalnızca dil ve renk seçimin ile
+  fotoğrafların galeriden mi dosyalardan mı seçileceği, kendi cihazında hatırlanır.
 - Site GitHub Pages üzerinde durur. Her barındırma hizmeti gibi GitHub da sayfaya girildiğini görür, fotoğraflarını
   görmez.
 

@@ -6,6 +6,7 @@ import { MAX_FORM_KB, MIN_FORM_KB, parseFormKb } from './goals';
 import type { Lang, MessageKey } from './i18n';
 import { toEdit, type Look } from './look';
 import { printSharpness, type Paper } from './print';
+import { followScreen } from './scroll';
 import { adviseCrop, isConverting, planText, printText, START_WISH, type Purpose, type Wish } from './wish';
 
 type Translate = (key: MessageKey, values?: Record<string, string | number>) => string;
@@ -52,7 +53,7 @@ export function initConvertPanel(t: Translate, getLang: () => Lang, { wish, chan
     kb.setAttribute('aria-invalid', String(wrong));
     say('form-error', wrong ? t('kbError', { min: MIN_FORM_KB, max: MAX_FORM_KB }) : '');
     say('type-text', t(FORMAT_HINTS[now.format]));
-    say('sheet-text', sizes.length ? printText(t, now.paper, sizes) : '');
+    say('sheet-text', sizes.length ? printText(t, getLang(), now.paper, sizes) : '');
     byId('sheet-text').classList.toggle('warn', sizes.some((size) => printSharpness(size, now.paper) !== 'sharp'));
     say('fill-title', t('feedMisfits', { n: misfits }));
     say('fill-text', t(now.addSpace ? 'feedSpaced' : 'feedCropped'));
@@ -61,7 +62,7 @@ export function initConvertPanel(t: Translate, getLang: () => Lang, { wish, chan
     say('convert-plan', planText(t, getLang(), now, count));
     byId('convert-place').hidden = !placeStays || now.purpose !== 'whatsapp';
     byId('reset-convert').hidden = !isConverting(now);
-    const advice = current && adviseCrop(now, current.size, current.look);
+    const advice = current && adviseCrop(getLang(), now, current.size, current.look);
     advised = advice?.preset ?? null;
     byId('tip').hidden = !advice;
     if (advice) {
@@ -75,6 +76,7 @@ export function initConvertPanel(t: Translate, getLang: () => Lang, { wish, chan
     // On a phone it would otherwise open below the screen.
     const opened = options.find((option) => !option.hidden) ?? (advised ? byId('tip') : null);
     opened?.scrollIntoView({ block: 'center' });
+    followScreen();
   });
   const onEach = (name: string, next: (value: string) => Partial<Wish>) => {
     for (const button of buttons(name)) button.addEventListener('click', () => change({ ...wish(), ...next(button.dataset[name]!) }));

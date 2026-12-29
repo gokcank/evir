@@ -5,6 +5,8 @@ const agent = () => navigator.userAgent;
 const isAndroid = () => /Android/.test(agent());
 /** It never lets a page share files, but its own menu on a picture does, and sends the file as it is. */
 const isFirefoxAndroid = () => isAndroid() && /Firefox\//.test(agent());
+/** Chrome and the browsers made from it. */
+export const isChromeAndroid = () => isAndroid() && !isFirefoxAndroid();
 /** Firefox on Android can take a phone with a pen or a mouse for a computer. */
 const isPhone = () => isAndroid() || matchMedia('(pointer: coarse)').matches;
 

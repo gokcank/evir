@@ -1,4 +1,5 @@
 import { ascii, FormatError, join, text, viewOf, type Bytes, type Extra, type RawMetadata } from './bytes';
+import { sizeExif } from './exif';
 
 const EXIF = 'Exif\0\0';
 const XMP = 'http://ns.adobe.com/xap/1.0/\0';
@@ -78,6 +79,24 @@ export function readJpeg(bytes: Uint8Array): RawMetadata {
 export function isPrintJpeg(bytes: Uint8Array): boolean {
   const frame = readSegments(bytes).segments.find(({ marker }) => isFrame(marker));
   return !frame || bytes[frame.body + 5] === 4;
+}
+
+/** Writes how large the picture is on paper: in the JFIF part, and in the camera's block where that has it too. */
+export function sizeJpeg(bytes: Bytes, dpi: number): Bytes {
+  const { segments } = readSegments(bytes);
+  const sized = bytes.slice();
+  let found = false;
+  for (const { marker, body, end } of segments) {
+    if (marker === 0xe1 && ascii(bytes, body, 6) === EXIF) found = sizeExif(sized.subarray(body + 6, end), dpi) || found;
+    if (marker !== 0xe0 || ascii(bytes, body, 5) !== 'JFIF\0' || end - body < 14) continue;
+    sized[body + 7] = 1; // Dots per inch.
+    viewOf(sized).setUint16(body + 8, dpi);
+    viewOf(sized).setUint16(body + 10, dpi);
+    found = true;
+  }
+  if (found) return sized;
+  const jfif = join([text('JFIF\0'), Uint8Array.of(1, 1, 1, dpi >> 8, dpi & 0xff, dpi >> 8, dpi & 0xff, 0, 0)]);
+  return join([Uint8Array.of(0xff, 0xd8, 0xff, 0xe0, 0, jfif.length + 2), jfif, sized.subarray(2)]);
 }
 
 /** Replaces all metadata without touching the picture. */

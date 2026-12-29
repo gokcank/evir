@@ -130,6 +130,26 @@ export function parseExif(tiff: Uint8Array): Metadata {
   return found;
 }
 
+const RESOLUTION = { x: 0x011a, y: 0x011b, unit: 0x0128 } as const;
+
+/** Corrects how large the picture is on paper, right in the block, where that is written. */
+export function sizeExif(tiff: Uint8Array, dpi: number): boolean {
+  const opened = openTiff(tiff);
+  if (!opened) return false;
+  const { view, little, main: { entries } } = opened;
+  let found = false;
+  for (const tag of [RESOLUTION.x, RESOLUTION.y]) {
+    const entry = entries.get(tag);
+    if (entry?.type !== 5) continue;
+    view.setUint32(entry.at, dpi, little);
+    view.setUint32(entry.at + 4, 1, little);
+    found = true;
+  }
+  const unit = entries.get(RESOLUTION.unit);
+  if (unit?.type === 3) view.setUint16(unit.at, 2, little); // Inches, which is also what a missing one means.
+  return found;
+}
+
 /**
  * Copies the whole block for a picture that was drawn again: upright, with its new size and without the old preview.
  * Nothing is moved, because the camera maker's own part may point to fixed places.

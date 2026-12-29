@@ -6,7 +6,7 @@ import { initEditor } from './editor';
 import { messages, type MessageKey } from './i18n';
 import { renderIcons } from './icons';
 import { currentPage, initPages } from './pages';
-import { initPick } from './pick';
+import { choosePhotos, initPick } from './pick';
 import { initOffline } from './offline';
 import { initShare } from './share';
 import { store } from './stored';
@@ -40,11 +40,11 @@ function save(): void {
 let settings: Settings = parseSettings(load(), langFromBrowser(navigator.languages));
 
 const pages = initPages(() => render());
-const editor = initEditor(() => settings.lang, pages.open, pages.job);
+const editor = initEditor(() => settings.lang, pages.open, () => update({ ...settings, fromFiles: true }), pages.job);
 initPick((chosen, original) => {
   store(chosen);
   editor.take(chosen, original);
-});
+}, () => settings.fromFiles);
 
 function render(): void {
   const text = messages[settings.lang];
@@ -67,6 +67,7 @@ function render(): void {
   for (const input of sheet.querySelectorAll('input')) {
     input.checked = input.value === (input.name === 'mode' ? settings.mode : settings.palette);
   }
+  byId('from-files').hidden = !settings.fromFiles;
   editor.render();
 }
 
@@ -88,6 +89,10 @@ initOffline(() => {
 
 byId('lang').addEventListener('click', () => {
   update({ ...settings, lang: settings.lang === 'tr' ? 'en' : 'tr' });
+});
+byId('pick-gallery').addEventListener('click', () => {
+  update({ ...settings, fromFiles: false });
+  choosePhotos();
 });
 byId('open-appearance').addEventListener('click', () => openWindow(sheet));
 byId('close-appearance').addEventListener('click', () => sheet.close());

@@ -58,6 +58,12 @@ export function createSession() {
       if (!held) step(now);
       now = { ...now, photos: now.photos.map((photo) => (photo.id === now.current ? { ...photo, look } : photo)) };
     },
+    /** Sets the looks of several photos in one step. */
+    changeAll(looks: ReadonlyMap<number, Look>): void {
+      if (looks.size === 0) return;
+      step(now);
+      now = { ...now, photos: now.photos.map((photo) => (looks.has(photo.id) ? { ...photo, look: looks.get(photo.id)! } : photo)) };
+    },
     /** Sets what is wanted for all photos. */
     want(wish: Wish): void {
       if (sameWish(now.wish, wish)) return;
@@ -67,12 +73,12 @@ export function createSession() {
     hold(): void {
       held ??= now;
     },
-    /** Ends a movement. One that led back to its start is no step. */
     /** The movement was not meant: everything is as it was before `hold`. */
     drop(): void {
       if (held) now = held;
       held = null;
     },
+    /** Ends a movement. One that led back to its start is no step. */
     settle(): void {
       const [before, after] = [held && lookOf(held, now.current), lookOf(now, now.current)];
       if (held && ((after && !(before && sameLook(before, after))) || !sameWish(held.wish, now.wish))) step(held);
@@ -82,7 +88,8 @@ export function createSession() {
       if (held) return;
       const before = past.at(-1) ?? now;
       // What goes for all photos can be undone while looking at any of them.
-      now = before.photos === now.photos ? { ...before, current: now.current } : before;
+      const seen = before.photos === now.photos || lookOf(before, now.current) !== lookOf(now, now.current);
+      now = seen ? { ...before, current: now.current } : before;
       past = past.slice(0, -1);
     },
   };

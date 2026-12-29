@@ -1,35 +1,46 @@
 import { cropAdvice } from './advice';
 import { createBatch, isMade, type Job } from './batch';
 import { initConvertPanel } from './convert-panel';
+import { sizeWithin } from './convert/fit';
 import { TYPE_LABELS } from './convert/types';
 import {
-  isPaper, kindOf, shapeOf, turnedSize, withPaperTurned, withPreset, withTurn, type Kind, type Preset, type Size,
+  isPaper, isPrint, kindOf, shapeOf, turnedSize, withPaperTurned, withPreset, withTurn, type Kind, type Preset, type Size,
 } from './crop';
+import { boxOnPhoto, type Cover, type CoverKind } from './cover';
+import { initCovers } from './covers-view';
 import { editedSize, isEdited } from './edit';
 import { initDone } from './done';
 import { errorCode, ERRORS } from './errors';
-import { formatAngle, formatPercent, formatSize, wrongExtension } from './format';
+import { formatAngle, formatPercent, formatSigned, formatSize, wrongExtension } from './format';
 import { translate, type Lang, type MessageKey } from './i18n';
+import { isLit, NO_LIGHT, sameLight, type LightPart } from './light';
 import {
-  isCorrected, isCropped, lostToAngle, startLook, toEdit, withAngle, withMirror, withoutCorrections, withoutCrop, type Look,
+  hasCrop, isCorrected, isCropped, lostToAngle, sameCrop, startLook, toEdit, withAngle, withCropOf, withLight, withMirror, withoutCorrections,
+  withoutCrop,
+  type Look,
 } from './look';
 import { initMetaPanel, partsInside } from './meta-panel';
 import { currentPage, JOBS, type Job as Tab, type Page } from './pages';
 import { createPhotos, type Opened } from './photos';
-import { choosePhotos } from './pick';
+import { asksForCamera, choosePhotos } from './pick';
 import { keepsPicture, losesMotion, savedAs } from './prepare';
+import { formatCm, isDocument, isOwnSize, MAX_CM, MIN_CM, mostPixels, ownSize, parseCm, printSize, type OwnSize } from './print';
 import { formatPixels } from './report';
+import { followScreen } from './scroll';
 import { createSession } from './session';
+import { isChromeAndroid } from './share';
+import { initSlider } from './slider';
 import { drawLook, drawThumbnail, initStage } from './stage';
 import { isConverting, isUsable, orderFor, type Purpose, type Wish } from './wish';
 import { openWindow } from './windows';
 
 /** Close to straight counts as straight, so the slider can be let go there. */
 const SNAP = 0.35;
-/** How far a finger moves along the slider before it counts, in CSS pixels. */
-const SLACK = 4;
-/** About as wide as browsers draw the slider's knob. */
-const THUMB = 16;
+/** The same for light and colour. */
+const LIGHT_SNAP = 4;
+
+/** The two halves of the tab for corrections. */
+type Fix = 'shape' | 'light';
 
 type Ready = Opened & { size: Size };
 
@@ -37,11 +48,14 @@ const PURPOSES: Partial<Record<Purpose, MessageKey>> = {
   whatsapp: 'goalWhatsapp', email: 'goalEmail', form: 'goalForm', instagram: 'goalInstagram', website: 'goalWebsite', print: 'goalPrint',
 };
 
-const NAMES: Record<Tab, MessageKey> = { crop: 'cropTool', fix: 'fixTool', convert: 'convertTool', meta: 'metaTab' };
+const NAMES: Record<Tab, MessageKey> = { crop: 'cropTool', fix: 'fixTool', hide: 'hideTool', convert: 'convertTool', meta: 'metaTab' };
+
+/** Android's gallery can give a photo that Chrome then refuses to read (crbug.com/586133901); its file list does not. */
+const byGallery = ({ error, original }: Opened) => error === 'unreadable' && !original && isChromeAndroid();
 
 /** The one screen where chosen photos are worked on. The choices stay until other photos take their place. */
 export function initEditor(
-  getLang: () => Lang, openPage: (page: Page, instead?: boolean) => void, asked: Tab | null = null,
+  getLang: () => Lang, openPage: (page: Page, instead?: boolean) => void, onGalleryFailed: () => void, asked: Tab | null = null,
 ): { render: () => void; take: (files: readonly File[], original?: boolean) => void } {
   const byId = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
   const editor = byId('editor');
@@ -52,10 +66,22 @@ export function initEditor(
   const angle = byId<HTMLInputElement>('angle');
   const prepareButton = byId<HTMLButtonElement>('prepare');
   const finishNote = byId('finish-note');
+  const cropAll = byId<HTMLButtonElement>('crop-all');
   const replace = byId<HTMLDialogElement>('replace');
   const tabs = [...editor.querySelectorAll<HTMLButtonElement>('[role="tab"]')];
   const kinds = [...editor.querySelectorAll<HTMLButtonElement>('[data-kind]')];
   const presets = [...editor.querySelectorAll<HTMLButtonElement>('[data-preset]')];
+
+  const ownGo = byId<HTMLButtonElement>('own-size-go');
+  const ownSides = [byId<HTMLInputElement>('own-width'), byId<HTMLInputElement>('own-height')] as const;
+
+  const fixes = [...editor.querySelectorAll<HTMLButtonElement>('[data-fix]')];
+  const lightAll = byId<HTMLButtonElement>('light-all');
+  const lights = [...editor.querySelectorAll<HTMLElement>('[data-light]')].map((rail) => (
+    { rail, part: rail.dataset.light as LightPart, slider: rail.querySelector('input')!, output: rail.nextElementSibling! }));
+
+  const coverKinds = [...editor.querySelectorAll<HTMLButtonElement>('[data-cover-kind]')];
+  const coverRemove = byId<HTMLButtonElement>('cover-remove');
 
   const session = createSession();
   const batch = createBatch();
@@ -66,17 +92,30 @@ export function initEditor(
       const next = here.find(({ id }) => photos.get(id)?.state !== 'failed');
       if (next) show(next.id);
     }
+    const lost = here.filter(({ id }) => byGallery(photos.get(id)!) && !told.has(id));
+    for (const { id } of lost) told.add(id);
+    if (lost.length) onGalleryFailed();
     render();
   });
+  /** Photos the gallery failed to give, once each. */
+  const told = new Set<number>();
   const thumbs = new Map<number, { button: HTMLButtonElement; canvas: HTMLCanvasElement; drawn: string }>();
 
   let tab: Tab = asked ?? 'crop';
   /** The group of shapes on the screen, when it is not the one in use. */
   let kind: Kind | null = null;
+  /** The size that was typed last, a common one for small portraits at first. */
+  let ownPrint: OwnSize = 'cm:4.5x6';
+  let typing = false;
+  let fix: Fix = 'shape';
+  /** The covered part that was touched last. */
+  let chosen: number | null = null;
+  let coverKind: CoverKind = 'black';
   let picked = false;
   let page: Page | null = null;
   /** Dropped files that wait for the user's answer. */
   let waiting: readonly File[] = [];
+  let waitingOriginal = false;
   /** The user has already agreed to lose the changes. */
   let agreed = false;
 
@@ -88,8 +127,10 @@ export function initEditor(
   };
   const isChanged = (id: number, look: Look | null) => {
     const photo = ready(id);
-    return !!photo && !!look && isEdited(photo.size, toEdit(look));
+    return !!photo && !!look && (isPrint(look.preset) || isEdited(photo.size, toEdit(look)));
   };
+  /** A size on paper is written in the file even when the photo has that shape already. */
+  const isCut = (size: Size, look: Look) => isPrint(look.preset) || isCropped(size, look);
   const removesSomething = () => {
     const { remove } = session.wish();
     return partsInside(session.state().photos.map(({ id }) => photos.get(id)!)).some((part) => remove[part]);
@@ -112,6 +153,36 @@ export function initEditor(
       render();
     },
   });
+
+  const setCovers = (covers: readonly Cover[], next: number | null) => {
+    chosen = next;
+    change((_size, look) => ({ ...look, covers }));
+  };
+  const covers = initCovers(byId('edit-stage').querySelector('.covers')!, {
+    onStart: () => session.hold(),
+    onChange: setCovers,
+    onEnd: () => {
+      session.settle();
+      render();
+    },
+    onDrop() {
+      session.drop();
+      chosen = null;
+      render();
+    },
+    onChoose(next) {
+      chosen = next;
+      render();
+    },
+    onRemove: removeCover,
+    label: (n) => t('coverArea', { n }),
+  });
+  function removeCover(): void {
+    const look = session.look();
+    if (!look || chosen === null) return;
+    setCovers(look.covers.filter((_cover, i) => i !== chosen), null);
+    byId('cover-add').focus({ preventScroll: true }); // What had the focus is gone.
+  }
 
   const done = initDone(t, getLang);
   let run: { stop: AbortController; made: number; total: number } | null = null;
@@ -149,16 +220,16 @@ export function initEditor(
 
   function show(id: number): void {
     session.select(id);
-    kind = null;
+    kind = chosen = null;
     photos.want(id);
   }
 
-  function open(files: readonly File[]): void {
+  function open(files: readonly File[], original: boolean): void {
     run?.stop.abort();
     photos.clear();
     batch.clear();
     done.close();
-    session.open(photos.add(files));
+    session.open(photos.add(files, original));
     picked = agreed = false;
     begin();
   }
@@ -179,13 +250,13 @@ export function initEditor(
   }
 
   /**
-   * Chosen again to see its place, so the copy without it goes and what was done to it stays. The names differ, but
-   * Android only writes zeros over the place, which leaves the file as long as it was.
+   * Chosen again to see its place or because it could not be read, so the first copy goes and what was done to it stays.
+   * The names differ, but Android only writes zeros over the place, which leaves the file as long as it was.
    */
   function takesPlace(file: File): boolean {
     const match = session.state().photos.find(({ id }) => {
       const photo = photos.get(id)!;
-      return photo.metadata?.locationHidden && photo.file.size === file.size;
+      return (photo.metadata?.locationHidden || photo.error === 'unreadable') && photo.file.size === file.size;
     });
     if (match) photos.replace(match.id, file);
     return !!match;
@@ -200,8 +271,8 @@ export function initEditor(
       photos.want(session.state().current);
       return render();
     }
-    if (agreed || !unprepared()) return open(files);
-    waiting = files;
+    if (agreed || !unprepared()) return open(files, original);
+    [waiting, waitingOriginal] = [files, original];
     openWindow(replace);
   }
 
@@ -278,17 +349,18 @@ export function initEditor(
 
   function renderCrop(size: Size, look: Look): void {
     const { preset } = look;
-    const pixels = editedSize(size, toEdit(look));
+    const pixels = sizeWithin(...editedSize(size, toEdit(look)), { maxSide: mostPixels(preset) });
     byId('edit-size').textContent = t('cropPixels', { size: formatPixels(pixels) });
-    const { text, warn } = cropAdvice(t, preset, pixels);
+    const { text, warn } = cropAdvice(t, getLang(), preset, pixels);
     byId('edit-advice').textContent = text;
     byId('edit-advice').classList.toggle('warn', warn);
     const group = kind ?? kindOf(preset);
     for (const button of kinds) button.setAttribute('aria-pressed', String(button.dataset.kind === group));
-    for (const list of editor.querySelectorAll<HTMLElement>('[data-presets]')) list.hidden = list.dataset.presets !== group;
+    for (const each of editor.querySelectorAll<HTMLElement>('[data-presets]')) each.hidden = each.dataset.presets !== group;
     const turned = turnedSize(size, look.turns);
-    for (const button of presets) {
-      const own = button.dataset.preset as Preset;
+    if (isOwnSize(preset)) ownPrint = preset;
+    for (const button of [...presets, ownGo]) {
+      const own = button === ownGo ? ownPrint : button.dataset.preset as Preset;
       button.setAttribute('aria-pressed', String(own === preset));
       // A paper that is not in use lies the way the photo does.
       const shape = shapeOf(own, turned, isPaper(preset) ? look.upright : turned[1] > turned[0]) ?? 1.2;
@@ -297,10 +369,48 @@ export function initEditor(
       drawing.style.width = `${Math.max(20, Math.min(100, shape * 100))}%`;
       drawing.style.height = `${Math.max(20, Math.min(100, 100 / shape))}%`;
     }
+    const sized = group === 'print' || group === 'document';
+    const list = editor.querySelector(`[data-presets="${group}"]`)!;
+    if (sized && ownGo.parentElement !== list) list.append(ownGo); // The last one in both groups.
+    byId('own-size-box').hidden = !sized || !isOwnSize(preset);
+    showOwnSize();
+    byId('face-hint').hidden = !isDocument(preset) || group !== 'document';
+    byId('face-hint').textContent = t('faceHint');
     byId('edit-paper').hidden = !isPaper(preset) || group !== 'print';
     byId('edit-paper').textContent = t(look.upright ? 'paperSideways' : 'paperUpright');
-    byId('reset-crop').hidden = preset === 'free' && !isCropped(size, look);
+    byId('reset-crop').hidden = !hasCrop(size, look);
+
+    const rest = cropForOthers(size, look);
+    const [some, reading] = [hasCrop(size, look) && rest.length > 0, isReading()];
+    say('crop-scope', some && !reading && rest.every(({ now, next }) => sameCrop(now, next)) ? 'sameForAll' : 'onlyThis');
+    cropAll.hidden = !some || (!reading && rest.every(({ now, next }) => sameCrop(now, next, true)));
+    cropAll.disabled = reading; // How large the photo is decides what is cut off.
   }
+
+  const typedSides = () => ownSides.map(({ value }) => parseCm(value));
+
+  /** What is being typed stays as it is; otherwise the boxes show the size that is in use. */
+  function showOwnSize(): void {
+    const sides = printSize(ownPrint);
+    if (!typing) ownSides.forEach((side, i) => { if (parseCm(side.value) !== sides[i]) side.value = formatCm(sides[i]!, getLang()); });
+    const wrong = typedSides().map((side) => side === null);
+    ownSides.forEach((side, i) => side.setAttribute('aria-invalid', String(wrong[i])));
+    const error = wrong.some(Boolean) ? t('kbError', { min: MIN_CM, max: MAX_CM }) : '';
+    if (byId('own-size-error').textContent !== error) byId('own-size-error').textContent = error;
+    byId('own-size-error').hidden = !error;
+  }
+
+  /** The photos that are not on the screen, as far as they are open. */
+  const others = () => session.state().photos.flatMap(({ id, look }) => {
+    const photo = id === session.state().current ? null : ready(id);
+    return photo ? [{ id, size: photo.size, now: look ?? startLook(photo.size) }] : [];
+  });
+  /** With how they would be when cut like this one. */
+  const cropForOthers = (size: Size, look: Look) => others().map((other) => ({ ...other, next: withCropOf(other.size, other.now, size, look) }));
+  const isReading = () => session.state().photos.some(({ id }) => photos.get(id)!.state === 'reading');
+  const say = (id: string, key: MessageKey) => {
+    if (byId(id).textContent !== t(key)) byId(id).textContent = t(key); // Said again otherwise.
+  };
 
   function renderFix(size: Size, look: Look): void {
     const text = formatAngle(look.angle, getLang());
@@ -310,7 +420,38 @@ export function initEditor(
     byId('mirror').setAttribute('aria-pressed', String(look.flip));
     byId('tilt-note').textContent = look.angle
       ? t('tiltCost', { part: formatPercent(-Math.max(0.01, lostToAngle(size, look)), getLang()) }) : t('tiltHint');
-    byId('reset-fix').hidden = !isCorrected(look);
+    for (const { part, slider, output } of lights) {
+      const value = look.light[part];
+      if (Number(slider.value) !== value) slider.value = String(value);
+      output.textContent = formatSigned(value, getLang());
+      slider.setAttribute('aria-valuetext', output.textContent);
+    }
+
+    const lit = isLit(look.light);
+    for (const button of fixes) {
+      const own = button.dataset.fix as Fix;
+      button.setAttribute('aria-pressed', String(own === fix));
+      button.toggleAttribute('data-used', own === 'light' ? lit : isCorrected(look));
+      byId(`fix-${own}`).hidden = own !== fix;
+    }
+    byId('light-hint').hidden = fix !== 'light';
+    byId('reset-fix').hidden = fix === 'light' ? !lit : !isCorrected(look);
+    const [rest, reading] = [others(), isReading()];
+    const [some, same] = [lit && fix === 'light' && rest.length > 0, !reading && rest.every(({ now }) => sameLight(now.light, look.light))];
+    say('fix-scope', some && same ? 'sameLightForAll' : 'onlyThis');
+    lightAll.hidden = !some || same;
+    lightAll.disabled = reading;
+  }
+
+  function renderHide(size: Size, look: Look): void {
+    if (chosen !== null && chosen >= look.covers.length) chosen = null; // It was undone.
+    covers.show(tab === 'hide' ? { size, edit: toEdit(look), chosen, kind: coverKind } : null);
+    const own = chosen === null ? coverKind : look.covers[chosen]!.kind;
+    for (const button of coverKinds) button.setAttribute('aria-pressed', String(button.dataset.coverKind === own));
+    coverRemove.disabled = chosen === null;
+    byId('reset-hide').hidden = look.covers.length === 0;
+    say('cover-note', own === 'blur' ? 'coverBlurry' : 'coverGone');
+    byId('cover-note').classList.toggle('warn', own === 'blur');
   }
 
   /** The bar at the bottom: what is going to happen, or how far it is. */
@@ -319,13 +460,14 @@ export function initEditor(
     const list = jobs();
     const wish = session.wish();
     const left = batch.left(list).length;
-    const reading = here.some(({ id }) => photos.get(id)!.state === 'reading');
+    const reading = isReading();
     const amount = (n: number) => (here.length > 1 ? ` (${n})` : '');
     const purpose = PURPOSES[wish.purpose];
-    const cropped = list.filter(({ source, look }) => look && isCropped(source.size, look)).length;
-    const corrected = list.filter(({ look }) => look && isCorrected(look)).length;
+    const cropped = list.filter(({ source, look }) => look && isCut(source.size, look)).length;
+    const corrected = list.filter(({ look }) => look && (isCorrected(look) || isLit(look.light))).length;
+    const hidden = list.filter(({ look }) => look?.covers.length).length;
     const parts = [
-      cropped > 0 && t('planCrop') + amount(cropped), corrected > 0 && t('planFix') + amount(corrected),
+      cropped > 0 && t('planCrop') + amount(cropped), corrected > 0 && t('planFix') + amount(corrected), hidden > 0 && t('planHide') + amount(hidden),
       purpose ? t(purpose) : wish.purpose === 'format' && TYPE_LABELS[wish.format], removesSomething() && t('planRemove'),
     ].filter(Boolean);
     const ended = ending?.about === wanted(list) ? ending : null;
@@ -431,10 +573,13 @@ export function initEditor(
     byId('edit-note').textContent = notes.join(' ');
     byId('take-out').hidden = count() < 2 && state !== 'failed';
     renderStrip();
-    stage.show(photo && picture && look && { picture, size: photo.size, look, cropping: tab === 'crop', grid: tab === 'fix' });
+    stage.show(photo && picture && look && { picture, size: photo.size, look, cropping: tab === 'crop', hiding: tab === 'hide', grid: tab === 'fix' && fix === 'shape' });
     wait.hidden = !!photo;
     wait.classList.toggle('failed', state === 'failed');
-    wait.textContent = state === 'failed' ? t(ERRORS[error!]) + (error === 'unknown' ? ` ${t('supported')}` : '') : t('reading');
+    const again = byGallery(photos.get(current)!);
+    wait.textContent = again ? t('errGallery') : state === 'failed' ? t(ERRORS[error!]) + (error === 'unknown' ? ` ${t('supported')}` : '') : t('reading');
+    byId('edit-files').hidden = !again;
+    byId('edit-camera').hidden = !again || !asksForCamera();
     byId('edit-retry').hidden = error !== 'engine';
     byId('edit-jobs').hidden = byId('edit-tabs').inert = state === 'failed';
     for (const button of tabs) {
@@ -442,7 +587,7 @@ export function initEditor(
       button.setAttribute('aria-selected', String(own === tab));
       button.tabIndex = own === tab ? 0 : -1;
       const used = own === 'convert' ? isConverting(session.wish()) : own === 'meta' ? removesSomething()
-        : !!photo && !!look && (own === 'crop' ? isCropped(photo.size, look) : isCorrected(look));
+        : !!photo && !!look && (own === 'crop' ? isCut(photo.size, look) : own === 'hide' ? look.covers.length > 0 : isCorrected(look) || isLit(look.light));
       button.toggleAttribute('data-used', used);
       byId(`panel-${own}`).hidden = own !== tab;
     }
@@ -453,6 +598,7 @@ export function initEditor(
     if (!photo || !look) return;
     renderCrop(photo.size, look);
     renderFix(photo.size, look);
+    renderHide(photo.size, look);
     const all = session.state().photos;
     const opened = all.map(({ id }) => photos.get(id)!);
     convertPanel.render(
@@ -468,8 +614,18 @@ export function initEditor(
   function openTab(next: Tab): void {
     if (next !== tab) scrollTo(0, 0); // The photo is at the top, and so is the beginning of the choices.
     tab = next;
-    kind = null;
+    kind = chosen = null;
     render();
+    if (tab === 'hide' || (tab === 'fix' && fix === 'light')) bringUp();
+  }
+
+  /** Scrolls the choices up as far as they need to be in sight, but never the photo out of it. */
+  function bringUp(): void {
+    const hidden = byId('edit-jobs').getBoundingClientRect().bottom - byId('finish').getBoundingClientRect().top;
+    const room = byId('edit-stage').getBoundingClientRect().top - byId('edit-bar').offsetHeight; // The bar stays at the top.
+    if (hidden <= 0 || room <= 0) return;
+    scrollBy(0, Math.min(hidden, room));
+    followScreen();
   }
 
   for (const button of document.querySelectorAll<HTMLElement>('[data-first]')) {
@@ -494,6 +650,7 @@ export function initEditor(
   });
 
   function takeBack(): void {
+    typing = false;
     session.settle();
     session.undo();
     show(session.state().current);
@@ -528,71 +685,101 @@ export function initEditor(
       change((size, look) => withPreset(size, look, button.dataset.preset as Preset));
     });
   }
+  ownGo.addEventListener('click', () => {
+    kind ??= kindOf(session.look()?.preset ?? 'free'); // The button is in two groups, and the user stays in the one they are in.
+    change((size, look) => (look.preset === ownPrint ? look : withPreset(size, look, ownPrint)));
+    byId('own-size-box').scrollIntoView({ block: 'nearest' });
+    followScreen();
+  });
+  for (const side of ownSides) {
+    side.addEventListener('input', () => {
+      session.hold();
+      typing = true;
+      const [width, height] = typedSides();
+      const next = width && height ? ownSize(width, height) : null;
+      if (!next || next === session.look()?.preset) return render();
+      change((size, look) => withPreset(size, look, next));
+    });
+    // What cannot be used gives way to the size that is in use.
+    side.addEventListener('blur', () => {
+      typing = false;
+      session.settle();
+      render();
+    });
+    side.addEventListener('click', () => side.select()); // The new number should replace the old one.
+    side.addEventListener('keydown', ({ key }) => {
+      if (key === 'Enter') side.blur(); // Puts the keyboard away.
+    });
+  }
   byId('edit-paper').addEventListener('click', () => change(withPaperTurned));
   byId('reset-crop').addEventListener('click', () => {
     kind = null;
     change(withoutCrop);
   });
 
+  cropAll.addEventListener('click', () => {
+    const photo = ready(session.state().current);
+    const look = session.look();
+    if (!photo || !look) return;
+    session.changeAll(new Map(cropForOthers(photo.size, look).map(({ id, next }) => [id, next])));
+    render();
+    title.focus({ preventScroll: true }); // The button is gone.
+  });
+
   byId('edit-left').addEventListener('click', () => change((size, look) => withTurn(size, look, false)));
   byId('edit-right').addEventListener('click', () => change((size, look) => withTurn(size, look, true)));
   byId('mirror').addEventListener('click', () => change(withMirror));
-  byId('reset-fix').addEventListener('click', () => change(withoutCorrections));
+  byId('reset-fix').addEventListener('click', () => change((size, look) => (fix === 'light' ? { ...look, light: NO_LIGHT } : withoutCorrections(size, look))));
   for (const button of editor.querySelectorAll<HTMLElement>('[data-step]')) {
     button.addEventListener('click', () => change((_size, look) => withAngle(look, look.angle + Number(button.dataset.step))));
   }
-  const lean = (value: number) => change((_size, look) => withAngle(look, Math.abs(value) < SNAP ? 0 : value));
-  angle.addEventListener('input', () => {
-    session.hold();
-    lean(Number(angle.value));
-  });
-  for (const name of ['change', 'blur'] as const) angle.addEventListener(name, settle);
-
-  // Left to themselves, sliders jump to a finger that only scrolls the page, and Firefox does not even let it scroll.
-  const rail = byId('rail');
-  let touch: { id: number; x: number; y: number; moved: boolean } | null = null;
-  const follow = (x: number) => {
-    const { left, width } = rail.getBoundingClientRect();
-    const [least, most] = [Number(angle.min), Number(angle.max)];
-    lean(least + (most - least) * Math.max(0, Math.min(1, (x - left - THUMB / 2) / (width - THUMB))));
+  const moves = {
+    hold: session.hold, settle,
+    drop() {
+      session.drop();
+      render();
+    },
   };
-  rail.addEventListener('pointerdown', (event) => {
-    if (touch || event.button !== 0) return;
-    touch = { id: event.pointerId, x: event.clientX, y: event.clientY, moved: false };
-    rail.setPointerCapture(event.pointerId);
-    angle.focus({ preventScroll: true });
-    event.preventDefault(); // Keeps the focus there.
-  });
-  rail.addEventListener('pointermove', (event) => {
-    if (event.pointerId !== touch?.id) return;
-    if (!touch.moved) {
-      const [across, down] = [Math.abs(event.clientX - touch.x), Math.abs(event.clientY - touch.y)];
-      if (Math.max(across, down) < SLACK) return;
-      // Up or down is meant for the page, even when all of it is in sight and nothing scrolls.
-      if (down > across) {
-        touch = null;
-        return;
-      }
-    }
-    touch.moved = true;
-    session.hold();
-    follow(event.clientX);
-  });
-  rail.addEventListener('pointerup', (event) => {
-    if (event.pointerId !== touch?.id) return;
-    if (!touch.moved) follow(event.clientX);
-    touch = null;
-    settle();
-  });
-  rail.addEventListener('pointercancel', (event) => {
-    if (event.pointerId !== touch?.id) return;
-    touch = null;
-    session.drop(); // The finger scrolls the page.
+  initSlider(byId('rail'), SNAP, { ...moves, change: (value) => change((_size, look) => withAngle(look, value)) });
+  for (const { rail, part } of lights) initSlider(rail, LIGHT_SNAP, { ...moves, change: (value) => change((_size, look) => withLight(look, part, value)) });
+  for (const button of fixes) {
+    button.addEventListener('click', () => {
+      fix = button.dataset.fix as Fix;
+      render();
+      if (fix === 'light') bringUp();
+    });
+  }
+  lightAll.addEventListener('click', () => {
+    const look = session.look();
+    if (!look) return;
+    session.changeAll(new Map(others().map(({ id, now }) => [id, { ...now, light: look.light }])));
     render();
+    title.focus({ preventScroll: true }); // The button is gone.
   });
+
+  for (const button of coverKinds) {
+    button.addEventListener('click', () => {
+      coverKind = button.dataset.coverKind as CoverKind;
+      const look = session.look();
+      if (look && chosen !== null) return setCovers(look.covers.map((cover, i) => (i === chosen ? { ...cover, kind: coverKind } : cover)), chosen);
+      render();
+    });
+  }
+  byId('cover-add').addEventListener('click', () => {
+    change((size, look) => {
+      const [w, h] = editedSize(size, toEdit(look));
+      const box = boxOnPhoto(size, toEdit(look), { x: w / 2, y: h / 2, w: w * 0.3, h: h * 0.15, angle: 0 });
+      chosen = look.covers.length;
+      return { ...look, covers: [...look.covers, { ...box, kind: coverKind }] };
+    });
+    editor.querySelector<HTMLElement>('.cover.chosen')?.focus({ preventScroll: true });
+  });
+  coverRemove.addEventListener('click', removeCover);
+  byId('hide-zoom').hidden = navigator.maxTouchPoints < 2;
+  byId('reset-hide').addEventListener('click', () => setCovers([], null));
 
   byId('replace-go').addEventListener('click', () => {
-    if (waiting.length) return closeReplace(() => open(waiting));
+    if (waiting.length) return closeReplace(() => open(waiting, waitingOriginal));
     agreed = true;
     replace.close();
     choosePhotos(); // At once, because browsers only open the picker right after a tap.

@@ -11,6 +11,8 @@ export interface Settings {
   mode: Mode;
   /** Black + gold opens in dark only the first time it is picked. */
   goldOpened: boolean;
+  /** The phone's gallery gave a photo that could not be read, so its file list opens instead. */
+  fromFiles: boolean;
 }
 
 /** index.html reads the same key before first paint; keep them in step. */
@@ -36,6 +38,7 @@ export function parseSettings(raw: string | null, browserLang: Lang): Settings {
     palette: oneOf(PALETTES, stored.palette, 'murekkep'),
     mode: oneOf(MODES, stored.mode, 'auto'),
     goldOpened: stored.goldOpened === true,
+    fromFiles: stored.fromFiles === true,
   };
 }
 

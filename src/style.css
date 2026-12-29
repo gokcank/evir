@@ -180,6 +180,7 @@ fieldset .check input { position: static; width: 1.4rem; height: 1.4rem; opacity
 .strip [data-state='failed']:focus-visible { outline: 3px solid var(--primary); outline-offset: 3px; }
 .wait { max-width: 30rem; color: var(--muted); text-align: center; }
 .wait.failed { color: var(--danger); }
+#from-files { margin-bottom: 0.6rem; }
 .frame { position: relative; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
 .view { display: block; width: 100%; height: 100%; background: repeating-conic-gradient(#ccc 0 25%, #fff 0 50%) 0 0 / 1rem 1rem; }
 .shade { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
@@ -189,6 +190,17 @@ fieldset .check input { position: static; width: 1.4rem; height: 1.4rem; opacity
   linear-gradient(#fff, #fff) 33.33% 0 / 1px 100% no-repeat, linear-gradient(#fff, #fff) 66.66% 0 / 1px 100% no-repeat,
   linear-gradient(#fff, #fff) 0 33.33% / 100% 1px no-repeat, linear-gradient(#fff, #fff) 0 66.66% / 100% 1px no-repeat; }
 .area.profile::after { content: ''; position: absolute; inset: 0; border: 2px dashed #fff; border-radius: 50%; pointer-events: none; }
+.face { --chin: 0%; --least: 0%; --most: 0%; position: absolute; inset: 0; overflow: hidden; pointer-events: none; color: #fff; }
+/* The band is where the top of the head may be, the line below is for the chin. */
+.face::before, .face::after { content: ''; position: absolute; inset-inline: 0; }
+.face::before { top: var(--most); height: calc(var(--least) - var(--most)); background: color-mix(in srgb, var(--accent) 45%, transparent); border-block: 1px solid #fff; box-shadow: 0 0 0 1px rgb(0 0 0 / 0.35); }
+.face::after { top: var(--chin); border-top: 2px solid #fff; box-shadow: 0 1px 0 rgb(0 0 0 / 0.5), 0 -1px 0 rgb(0 0 0 / 0.5); }
+.face i { position: absolute; top: calc((var(--most) + var(--least)) / 2); bottom: calc(100% - var(--chin)); left: 50%; aspect-ratio: 3 / 4; translate: -50%; border: 2px dashed #fff; border-radius: 50% 50% 50% 50% / 45% 45% 55% 55%; filter: drop-shadow(0 0 1px rgb(0 0 0 / 0.8)); }
+.face b { position: absolute; right: 0.3rem; padding: 0 0.3rem; border-radius: 0.2rem; background: rgb(0 0 0 / 0.65); font-size: 0.75rem; line-height: 1.35; font-weight: 600; }
+.face b:nth-of-type(1) { top: calc(var(--least) + 2px); }
+.face b:nth-of-type(2) { top: calc(var(--chin) + 4px); }
+.area.small .face b { display: none; }
+.area:has(.face:not([hidden]))::before { display: none; }
 .area span { position: absolute; z-index: 1; display: grid; place-items: center; width: 2.75rem; height: 2.75rem; translate: -50% -50%; touch-action: none; cursor: nesw-resize; }
 .area :is([data-x='-1'][data-y='-1'], [data-x='1'][data-y='1']) { cursor: nwse-resize; }
 .area [data-x='0'] { cursor: ns-resize; }
@@ -235,6 +247,7 @@ html[data-page='edit'] { scroll-padding-block: 5.5rem; }
 .first button { display: grid; gap: 0.25rem; align-content: start; padding: 0.85rem 0.9rem; background: var(--surface); border: 1px solid var(--line); border-radius: 0.6rem; text-align: left; }
 .first strong { font: 600 1.1rem/1.25 var(--display); }
 .first span { color: var(--muted); font-size: 0.875rem; }
+.first button:last-child:nth-child(odd) { grid-column: 1 / -1; }
 .start .link { color: inherit; }
 #resume { display: inline-flex; align-items: center; margin-bottom: 0.4rem; }
 #editor { display: flex; flex-direction: column; gap: 0.5rem; }
@@ -248,8 +261,25 @@ html[data-page='edit'] { scroll-padding-block: 5.5rem; }
 /* As tall as the screen allows with the first choices still in sight. */
 .stage { display: grid; place-items: center; height: clamp(11rem, 33vh, 24rem); margin-inline: -1.25rem; padding: 0.6rem 1.25rem; }
 .many .stage { height: clamp(10rem, 27vh, 24rem); }
+/* Small things have to be hit here, so the photo gets all the width, however tall it is. */
+.stage.hiding { height: clamp(11rem, max(30vh, min(42vh, (100vw - 4rem) * var(--tall) + 1.2rem)), 30rem); }
 /* Handles stay away from the sides of the screen, where a phone takes a swipe for its back gesture. */
-.stage.cropping { padding-inline: 2rem; }
+.stage:is(.cropping, .hiding) { padding-inline: 2rem; }
+/* One finger draws, two zoom; the closer, the finer are the handles. What reaches far over the edge of the photo is not shown there. */
+.covers { --fine: 1; position: absolute; inset: 0; touch-action: pinch-zoom; cursor: crosshair; clip-path: inset(-2rem); }
+.cover { position: absolute; translate: -50% -50%; touch-action: pinch-zoom; cursor: move; outline: 1px dashed #fff; box-shadow: 0 0 0 1px rgb(0 0 0 / 0.55); }
+/* Large enough for a finger, however small the part is. */
+.cover::before { content: ''; position: absolute; inset: min(0px, 50% - 1.1rem * var(--fine)) min(0px, 50% - 1.1rem * var(--fine)); }
+.cover.chosen { z-index: 1; outline: calc(2px * var(--fine)) solid #fff; box-shadow: 0 0 0 calc(3px * var(--fine)) rgb(0 0 0 / 0.55); }
+.cover span { position: absolute; display: none; place-items: center; width: calc(2.5rem * var(--fine)); height: calc(2.5rem * var(--fine)); translate: -50% -50%; touch-action: pinch-zoom; cursor: nesw-resize; }
+.cover.chosen span { display: grid; }
+.cover span::before { content: ''; width: calc(1rem * var(--fine)); height: calc(1rem * var(--fine)); border-radius: 50%; background: var(--accent); box-shadow: 0 0 0 calc(2px * var(--fine)) #17191c; }
+.cover :is([data-x='-1'][data-y='-1'], [data-x='1'][data-y='1']) { cursor: nwse-resize; }
+/* The corners step aside, so that the middle of a small part can still be taken hold of. */
+.cover [data-x='-1'] { left: calc(50% - max(50%, 2rem * var(--fine))); }
+.cover [data-x='1'] { left: calc(50% + max(50%, 2rem * var(--fine))); }
+.cover [data-y='-1'] { top: calc(50% - max(50%, 2rem * var(--fine))); }
+.cover [data-y='1'] { top: calc(50% + max(50%, 2rem * var(--fine))); }
 .lines { position: absolute; inset: 0; opacity: 0.6; pointer-events: none; background: repeating-linear-gradient(#fff 0 1px, transparent 1px 12.5%), repeating-linear-gradient(90deg, #fff 0 1px, transparent 1px 12.5%); mix-blend-mode: difference; }
 /* Always in reach: it stays at the top while the photo and the choices scroll. */
 #edit-bar { position: sticky; top: 0; z-index: 2; display: flex; align-items: center; gap: 0.35rem; margin-inline: -1.25rem; padding: 0.35rem 1.25rem; background: var(--bg); }
@@ -268,6 +298,10 @@ html[data-page='edit'] { scroll-padding-block: 5.5rem; }
 .panel-head .link { flex: none; align-self: center; }
 .scope { display: flex; align-items: center; gap: 0.5rem; margin-top: -0.5rem; color: var(--muted); font-size: 0.875rem; }
 .scope i svg { width: 1.1rem; height: 1.1rem; }
+div.scope { min-height: 3rem; }
+.scope.below { margin-top: 0; }
+.scope .link { flex: none; margin-left: auto; color: var(--text); font-size: 0.925rem; }
+.scope .link:disabled { color: var(--muted); }
 .panel .crop-bar { margin-top: 0; }
 #mirror[aria-pressed='true'] { background: var(--accent); border-color: var(--primary); color: var(--on-accent); }
 .tilt { display: grid; grid-template-columns: 3rem minmax(0, 1fr) 3rem; align-items: center; gap: 0.6rem; padding: 0.6rem; background: var(--surface); border: 1px solid var(--line); border-radius: 0.6rem; }
@@ -276,10 +310,32 @@ html[data-page='edit'] { scroll-padding-block: 5.5rem; }
 .tilt button { display: grid; place-items: center; height: 3rem; border: 1px solid var(--line); border-radius: 0.5rem; }
 /* A finger that moves up or down here scrolls the page. */
 /* The layer on top takes the touches. Firefox hides a slider without pointer events from screen readers as well. */
-#rail { position: relative; height: 3rem; cursor: pointer; touch-action: pan-y; }
-#rail::after { content: ''; position: absolute; inset: 0; }
-#angle { width: 100%; height: 100%; margin: 0; accent-color: var(--primary); }
-#tilt-note { margin: 0; }
+.rail { position: relative; height: 3rem; cursor: pointer; touch-action: pan-y; }
+.rail::after { content: ''; position: absolute; inset: 0; }
+.rail input { width: 100%; height: 100%; margin: 0; accent-color: var(--primary); }
+.light { display: grid; grid-template-columns: auto minmax(0, 1fr) 2.6rem; align-items: center; column-gap: 0.8rem; padding: 0.2rem 0.9rem; background: var(--surface); border: 1px solid var(--line); border-radius: 0.6rem; }
+.light label { font-size: 0.925rem; font-weight: 600; }
+.light output { font: 700 1.05rem/1.2 var(--display); font-variant-numeric: tabular-nums; text-align: right; }
+.kinds.two { grid-template-columns: repeat(2, 1fr); }
+.kinds.four { grid-template-columns: repeat(4, auto); }
+#face-hint { margin-top: 0.6rem; }
+/* Brought into sight above the bar at the bottom. */
+#own-size-box { margin-top: 0.6rem; scroll-margin-bottom: 6rem; }
+/* While Firefox for Android shows its address bar, only a finger gets to the end of the page, so the box is not the end. */
+@supports (-moz-appearance: none) {
+  @media (max-width: 40rem) { #own-size-box { margin-bottom: 4rem; } }
+}
+#own-size-error { margin-top: 0.6rem; }
+.cm-box { display: grid; grid-template-columns: minmax(0, 7rem) auto minmax(0, 7rem) auto; align-items: center; gap: 0.2rem 0.6rem; margin-top: 0.5rem; }
+.cm-box label { font-size: 0.875rem; }
+.cm-box label + label { grid-column: 3 / -1; }
+.cm-box input { width: 100%; height: 3.25rem; padding-inline: 0.75rem; border: 2px solid var(--primary); border-radius: 0.5rem; background: var(--bg); color: var(--text); font: 700 1.5rem var(--display); }
+.cm-box input[aria-invalid='true'] { border-color: var(--danger); }
+.kinds [data-used]::after { content: ''; display: inline-block; width: 0.6rem; height: 0.6rem; margin-left: 0.4rem; border-radius: 50%; background: var(--accent); box-shadow: 0 0 0 2px #17191c; }
+.first-look { position: absolute; z-index: 1; top: 0.6rem; left: 0.6rem; padding: 0.15rem 0.5rem; border-radius: 0.3rem; background: rgb(0 0 0 / 0.65); color: #fff; font-size: 0.85rem; font-weight: 600; pointer-events: none; }
+.frame { user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+#cover-note.warn { color: var(--warn); }
+.crop-bar button:disabled { color: var(--muted); cursor: default; }
 #replace .cta { margin-top: 0.8rem; }
 .option { padding: 0.9rem; background: var(--surface); border: 1px solid var(--line); border-radius: 0.6rem; }
 .option p:not(.kb-box) { font-size: 0.925rem; }
@@ -312,7 +368,7 @@ html[data-page='edit'] { scroll-padding-block: 5.5rem; }
 @keyframes wait { from { background-position: 100% 0; } to { background-position: -100% 0; } }
 #editor > [inert] { opacity: 0.5; }
 /* Firefox makes the page shorter for the keyboard, which leaves too little room for a bar. */
-@media (pointer: coarse) { #editor:has(#form-kb:focus) #finish { position: static; } }
+@media (pointer: coarse) { #editor:has(:is(#form-kb, .cm-box input):focus) #finish { position: static; } }
 
 /* Finished photos */
 #done { display: flex; flex-direction: column; gap: 0.9rem; flex: 1; }
@@ -357,7 +413,12 @@ html[data-page='edit'] { scroll-padding-block: 5.5rem; }
 .changes span { display: block; color: var(--muted); font-size: 0.875rem; overflow-wrap: anywhere; }
 .changes .warn i { color: var(--warn); }
 .report-actions { position: sticky; bottom: 0; display: flex; gap: 0.6rem; padding-block: 0.8rem max(1.25rem, env(safe-area-inset-bottom)); background: var(--bg); }
-.report-actions .cta { display: flex; align-items: center; justify-content: center; gap: 0.6rem; }
+.report-actions .cta { display: flex; align-items: center; justify-content: center; gap: 0.5rem; padding-inline: 0.6rem; }
+/* Two long names side by side: the second one wraps, and its icon stays next to it. */
+@media (max-width: 26rem) {
+  #done .report-actions .cta { flex: 1 1 auto; }
+  #done-share:not([hidden]) + #done-save span { width: min-content; }
+}
 
 #drop-hint { position: fixed; inset: 0.75rem; z-index: 1; display: grid; place-items: center; border: 3px dashed var(--accent); border-radius: 1rem; background: var(--hero); color: var(--on-hero); font: 700 2.5rem var(--display); pointer-events: none; }
 
